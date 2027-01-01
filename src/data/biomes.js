@@ -1,0 +1,66 @@
+// Hollowmere — biome definitions: art direction, palette, ambience and music cues.
+export const BIOMES = {
+  crossroads: {
+    id: 'crossroads', name: 'Forgotten Crossroads', subtitle: 'Hall of Dust & Lanterns',
+    image: 'assets/bg/biomes_crossroads.jpg',
+    accent: '#f0b45c', accent2: '#7fc9d8', glow: 'rgba(255,190,105,0.9)',
+    tint: 'rgba(8,24,38,0.16)', gradeTop: 'rgba(9,24,40,0.20)', gradeBottom: 'rgba(4,12,20,0.32)',
+    fog: 'rgba(122,164,176,0.11)', ray: 'rgba(255,214,150,0.10)', vignette: 0.58,
+    particle: 'dust', particleColors: ['#ffd89a', '#b7e3ea', '#ffe9c4'],
+    sun: { x: 0.56, y: -0.08, color: 'rgba(255,212,150,0.16)', radius: 0.9 },
+    music: 'crossroads', platform: 'stone', mapColor: '#6d8fa2',
+  },
+  forest: {
+    id: 'forest', name: 'Verdant Hollow', subtitle: 'Where Roots Remember',
+    image: 'assets/bg/biomes_forest.jpg',
+    accent: '#a8e37c', accent2: '#ffe48d', glow: 'rgba(180,255,140,0.9)',
+    tint: 'rgba(8,32,24,0.12)', gradeTop: 'rgba(10,34,26,0.16)', gradeBottom: 'rgba(4,18,14,0.32)',
+    fog: 'rgba(150,210,150,0.12)', ray: 'rgba(225,255,170,0.12)', vignette: 0.52,
+    particle: 'firefly', particleColors: ['#fff2a6', '#b6ff8c', '#e6ffb8'],
+    sun: { x: 0.68, y: -0.12, color: 'rgba(226,255,160,0.17)', radius: 1.0 },
+    music: 'forest', platform: 'moss', mapColor: '#6fa56c',
+  },
+  crystal: {
+    id: 'crystal', name: 'Crystal Caverns', subtitle: 'Light Carved From Stone',
+    image: 'assets/bg/biomes_crystal.jpg',
+    accent: '#f6a2ff', accent2: '#8de7ff', glow: 'rgba(255,160,255,0.9)',
+    tint: 'rgba(20,8,42,0.12)', gradeTop: 'rgba(20,8,44,0.18)', gradeBottom: 'rgba(8,4,24,0.32)',
+    fog: 'rgba(205,145,255,0.12)', ray: 'rgba(255,170,255,0.10)', vignette: 0.54,
+    particle: 'motes', particleColors: ['#ffb8ff', '#9ee8ff', '#ffffff'],
+    sun: { x: 0.42, y: -0.05, color: 'rgba(255,150,255,0.16)', radius: 0.95 },
+    music: 'crystal', platform: 'crystal', mapColor: '#b17cc9',
+  },
+  city: {
+    id: 'city', name: 'Ancient City', subtitle: 'Crownfall, City of Tears',
+    image: 'assets/bg/biomes_city.jpg',
+    accent: '#8fdcf0', accent2: '#ffe6a8', glow: 'rgba(140,225,255,0.9)',
+    tint: 'rgba(8,24,40,0.14)', gradeTop: 'rgba(8,26,44,0.20)', gradeBottom: 'rgba(4,14,26,0.36)',
+    fog: 'rgba(150,200,225,0.11)', ray: 'rgba(180,235,255,0.09)', vignette: 0.56,
+    particle: 'rain', particleColors: ['#bfe8ff', '#e8f8ff', '#8fd0ea'],
+    sun: { x: 0.5, y: -0.1, color: 'rgba(160,225,255,0.14)', radius: 1.1 },
+    music: 'city', platform: 'citystone', mapColor: '#5f87a3',
+  },
+  kingdom: {
+    id: 'kingdom', name: 'Underground Kingdom', subtitle: 'Hallowmere, the Sunken Court',
+    image: 'assets/bg/biomes_kingdom.jpg',
+    accent: '#ffd074', accent2: '#ff7a6c', glow: 'rgba(255,190,110,0.9)',
+    tint: 'rgba(28,8,20,0.12)', gradeTop: 'rgba(30,8,24,0.18)', gradeBottom: 'rgba(12,4,14,0.36)',
+    fog: 'rgba(255,170,120,0.09)', ray: 'rgba(255,200,130,0.10)', vignette: 0.58,
+    particle: 'embers', particleColors: ['#ffd27a', '#ff9d68', '#ffe6b0'],
+    sun: { x: 0.5, y: -0.05, color: 'rgba(255,190,110,0.17)', radius: 1.0 },
+    music: 'kingdom', platform: 'marble', mapColor: '#c09456',
+  },
+  abyss: {
+    id: 'abyss', name: 'Dark Abyss', subtitle: 'Where the Crown Was Buried',
+    image: 'assets/bg/biomes_abyss.jpg',
+    accent: '#8be4ff', accent2: '#b699ff', glow: 'rgba(130,220,255,0.9)',
+    tint: 'rgba(8,10,34,0.16)', gradeTop: 'rgba(6,10,34,0.22)', gradeBottom: 'rgba(2,4,16,0.40)',
+    fog: 'rgba(130,160,255,0.12)', ray: 'rgba(140,220,255,0.10)', vignette: 0.64,
+    particle: 'wisps', particleColors: ['#a8ecff', '#c8b8ff', '#e9fbff'],
+    sun: { x: 0.5, y: 0.25, color: 'rgba(120,190,255,0.17)', radius: 1.15 },
+    music: 'abyss', platform: 'obsidian', mapColor: '#6f79b8',
+  },
+}
+
+export const GAME_TITLE = 'HOLLOWMERE'
+export const GAME_SUBTITLE = 'Echoes of the Sunken Crown'

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#07050f">
+  <meta name="description" content="Hollowmere: Echoes of the Sunken Crown — a hand-painted metroidvania of lanterns, roots and buried crowns.">
+  <title>Hollowmere — Echoes of the Sunken Crown</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230b0918'/><path d='M32 10c11 0 18 9 18 21 0 12-8 21-18 23-10-2-18-11-18-23 0-12 7-21 18-21z' fill='%23f3e7cf'/><ellipse cx='24' cy='31' rx='4' ry='6' fill='%23150c19'/><ellipse cx='40' cy='31' rx='4' ry='6' fill='%23150c19'/><path d='M20 43c7 5 17 5 24 0' stroke='%23150c19' stroke-width='3' fill='none' stroke-linecap='round'/></svg>">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="game" aria-label="Hollowmere game canvas"></canvas>
+
+    <!-- Touch controls -->
+    <div id="touch-ui" class="touch-ui" aria-hidden="true">
+      <div class="touch-cluster touch-move">
+        <button class="tbtn t-dir" data-action="left" aria-label="Move left">
+          <svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" /></svg>
+        </button>
+        <div class="touch-stack">
+          <button class="tbtn t-dir t-up" data-action="up" aria-label="Up">
+            <svg viewBox="0 0 24 24"><path d="M5 15l7-8 7 8" /></svg>
+          </button>
+          <button class="tbtn t-dir t-down" data-action="down" aria-label="Down">
+            <svg viewBox="0 0 24 24"><path d="M5 9l7 8 7-8" /></svg>
+          </button>
+        </div>
+        <button class="tbtn t-dir" data-action="right" aria-label="Move right">
+          <svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8" /></svg>
+        </button>
+      </div>
+      <div class="touch-cluster touch-actions">
+        <button class="tbtn t-small t-heal" data-action="heal" aria-label="Focus and heal"><span>FOCUS</span></button>
+        <button class="tbtn t-small t-dash" data-action="dash" aria-label="Dash"><span>DASH</span></button>
+        <button class="tbtn t-large t-attack" data-action="attack" aria-label="Attack">
+          <svg viewBox="0 0 32 32"><path d="M6 26 21 11M18 7l7 7M4 18l10 10" /><path d="M23 5l4 4" /></svg>
+        </button>
+        <button class="tbtn t-large t-jump" data-action="jump" aria-label="Jump">
+          <svg viewBox="0 0 32 32"><path d="M16 26V7M8 15l8-8 8 8" /></svg>
+        </button>
+        <button class="tbtn t-small t-interact" data-action="interact" aria-label="Interact"><span>USE</span></button>
+      </div>
+    </div>
+
+    <!-- Live HUD buttons -->
+    <button id="btn-pause" class="hud-btn hidden" aria-label="Pause game">
+      <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg>
+    </button>
+    <button id="btn-map" class="hud-btn hidden" aria-label="Open map">
+      <svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" /></svg>
+    </button>
+
+    <!-- Title -->
+    <section id="title-screen" class="screen title-screen">
+      <div class="title-frame">
+        <div class="title-kicker">A Lantern in the Dark Below</div>
+        <h1 class="title-logo">HOLLOWMERE</h1>
+        <div class="title-rule"><span></span><i>✦</i><span></span></div>
+        <p class="title-sub">Echoes of the Sunken Crown</p>
+        <div class="title-menu">
+          <button id="btn-continue" class="btn btn-primary hidden">Continue Journey</button>
+          <button id="btn-new" class="btn btn-primary">Begin New Journey</button>
+          <div class="title-row">
+            <button id="btn-title-sound" class="btn btn-ghost">Sound: On</button>
+            <button id="btn-title-controls" class="btn btn-ghost">Controls</button>
+          </div>
+        </div>
+        <p class="title-foot" id="title-foot">A hand-painted metroidvania · Six realms · Wield the nail · Mend at lanterns</p>
+      </div>
+    </section>
+
+    <!-- Controls modal -->
+    <section id="controls-screen" class="screen modal-screen hidden">
+      <div class="panel controls-panel">
+        <div class="panel-kicker">The Lamplighter's Oath</div>
+        <h2 class="panel-title">Controls</h2>
+        <div class="controls-grid">
+          <div class="control-group">
+            <h3>Keyboard</h3>
+            <ul>
+              <li><span>Move</span><kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd></li>
+              <li><span>Jump / Double Jump</span><kbd>Space</kbd> or <kbd>Z</kbd></li>
+              <li><span>Nail Strike</span><kbd>J</kbd> or <kbd>X</kbd></li>
+              <li><span>Dash</span><kbd>K</kbd> or <kbd>Shift</kbd></li>
+              <li><span>Focus / Heal</span><kbd>F</kbd> or <kbd>Q</kbd></li>
+              <li><span>Rest / Use</span><kbd>E</kbd></li>
+              <li><span>Map / Pause</span><kbd>M</kbd> / <kbd>Esc</kbd></li>
+            </ul>
+          </div>
+          <div class="control-group">
+            <h3>Touch</h3>
+            <ul>
+              <li><span>Move</span> Left pad &amp; arrows</li>
+              <li><span>Jump / Attack</span> Large right buttons</li>
+              <li><span>Dash / Focus</span> Upper action buttons</li>
+              <li><span>Rest / Use</span> <kbd>USE</kbd> near a lantern or lever</li>
+              <li><span>Map / Pause</span> Buttons at top right</li>
+            </ul>
+            <p class="control-note">Hold jump for height. Strike downward in mid-air to pogo. Spend soul gathered from strikes to heal at any safe moment.</p>
+          </div>
+        </div>
+        <button id="btn-controls-close" class="btn btn-primary">Understood</button>
+      </div>
+    </section>
+
+    <!-- Lore / ability modal -->
+    <section id="lore-screen" class="screen modal-screen hidden">
+      <div class="panel lore-panel">
+        <div class="panel-kicker" id="lore-kicker">Tablet of the Forgotten</div>
+        <h2 class="panel-title" id="lore-title">Title</h2>
+        <div class="ornament"><span></span><i>✦</i><span></span></div>
+        <p class="lore-text" id="lore-text"></p>
+        <p class="lore-hint" id="lore-hint">Press Enter or tap to continue</p>
+        <button id="btn-lore-close" class="btn btn-primary">Continue</button>
+      </div>
+    </section>
+
+    <!-- Pause -->
+    <section id="pause-screen" class="screen modal-screen hidden">
+      <div class="panel pause-panel">
+        <div class="panel-kicker">The lantern still burns</div>
+        <h2 class="panel-title">Paused</h2>
+        <div class="pause-stats" id="pause-stats"></div>
+        <div class="pause-menu">
+          <button id="btn-resume" class="btn btn-primary">Resume</button>
+          <button id="btn-pause-map" class="btn">View Map</button>
+          <button id="btn-pause-sound" class="btn">Sound: On</button>
+          <button id="btn-pause-controls" class="btn">Controls</button>
+          <button id="btn-pause-title" class="btn btn-danger">Return to Title</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Map -->
+    <section id="map-screen" class="screen modal-screen hidden">
+      <div class="panel map-panel">
+        <div class="map-head">
+          <div>
+            <div class="panel-kicker">Chart of the Sunken Ways</div>
+            <h2 class="panel-title">Hollowmere</h2>
+          </div>
+          <div class="map-stats" id="map-stats"></div>
+        </div>
+        <div class="map-wrap"><canvas id="map-canvas"></canvas></div>
+        <div class="map-legend">
+          <span><i class="lg current"></i> You are here</span>
+          <span><i class="lg visited"></i> Explored</span>
+          <span><i class="lg boss"></i> Echo / Relic</span>
+          <span class="map-hint">M / Tab / Esc to close</span>
+        </div>
+        <button id="btn-map-close" class="btn btn-primary">Close Map</button>
+      </div>
+    </section>
+
+    <!-- Ending -->
+    <section id="ending-screen" class="screen ending-screen hidden">
+      <div class="ending-frame">
+        <div class="panel-kicker">The First King's Shadow Rests</div>
+        <h1 class="ending-title">The Crown Rests</h1>
+        <div class="title-rule"><span></span><i>✦</i><span></span></div>
+        <p class="ending-text" id="ending-text"></p>
+        <div class="ending-stats" id="ending-stats"></div>
+        <div class="ending-menu">
+          <button id="btn-ending-close" class="btn btn-primary">Walk the Roads Again</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="toasts" class="toasts" aria-live="polite"></div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
