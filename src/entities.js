@@ -496,8 +496,8 @@ function updateMatriarch(game, b, dt, p, px, py, dx, dir) {
   }
   b.x += b.vx * dt * (st === 'charge' || st === 'slam' ? 0 : 1)
   clampX()
-  if (st !== 'phase_shift' && st !== 'dying' && st !== 'slam') b.contact = !['intro', 'charge_windup', 'stunned'].includes(st) || true
   if (st === 'slam') b.contact = true
+  else if (st !== 'phase_shift' && st !== 'dying') b.contact = !['intro', 'charge_windup', 'stunned'].includes(st)
 }
 
 // ── Prism Warden ─────────────────────────────────────────────────────────────
