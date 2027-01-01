@@ -326,7 +326,7 @@ export class Game {
     $('title-screen').classList.add('hidden')
     for (const id of ['pause-screen', 'map-screen', 'lore-screen', 'controls-screen', 'settings-screen', 'inventory-screen', 'ending-screen']) $(id).classList.add('hidden')
     $('btn-pause').classList.remove('hidden'); $('btn-map').classList.remove('hidden'); const bi=$('btn-inv'); if(bi) bi.classList.remove('hidden')
-    $('touch-ui').classList.toggle('active', this.touch)
+    $('touch-ui').classList.toggle('active', true)
     const S = this.state
     this.deathT = -1; this.deathFade = 0; this.endingBloom = 0; this.pendingEnding = -1
     this.hitstop = 0; this.slowmo = 0; this.shakeT = 0; this.shakeMag = 0
@@ -1404,7 +1404,7 @@ export class Game {
     $('pause-screen').classList.add('hidden')
     this.mode = 'playing'
     this.input.enabled = true; this.input.clear()
-    if (this.touch) $('touch-ui').classList.add('active')
+    $('touch-ui').classList.add('active')
     this.lastT = performance.now(); this.acc = 0
     this.audio.sfx('uiBack')
   }
@@ -1429,7 +1429,7 @@ export class Game {
     } else {
       this.mode = 'playing'
       this.input.enabled = true; this.input.clear()
-      if (this.touch) $('touch-ui').classList.add('active')
+      $('touch-ui').classList.add('active')
       this.lastT = performance.now(); this.acc = 0
     }
     this.audio.sfx('uiBack')
@@ -1447,7 +1447,7 @@ export class Game {
   closeInventory() {
     $('inventory-screen').classList.add('hidden')
     if (this.invReturn === 'pause') { this.mode = 'pause'; $('pause-screen').classList.remove('hidden') }
-    else { this.mode = 'playing'; this.input.enabled = true; this.input.clear(); if (this.touch) $('touch-ui').classList.add('active'); this.lastT = performance.now(); this.acc = 0 }
+    else { this.mode = 'playing'; this.input.enabled = true; this.input.clear(); $('touch-ui').classList.add('active'); this.lastT = performance.now(); this.acc = 0 }
     this.audio.sfx('uiBack')
   }
   toggleEquipRelic(id) {
@@ -1633,7 +1633,7 @@ export class Game {
     this.dialogueOpen = false
     if (this.mode === 'playing') {
       this.input.enabled = true; this.input.clear()
-      if (this.touch) $('touch-ui').classList.add('active')
+      $('touch-ui').classList.add('active')
       this.lastT = performance.now(); this.acc = 0
     }
     this.audio.sfx('uiBack')
