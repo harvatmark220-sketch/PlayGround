@@ -10,6 +10,7 @@ const KEYMAP = {
   KeyF: 'heal', KeyQ: 'heal',
   KeyE: 'interact',
   KeyM: 'map', Tab: 'map',
+  KeyI: 'inventory',
   Escape: 'pause', KeyP: 'pause',
 }
 
@@ -30,7 +31,7 @@ export class Input {
       if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return
       const action = KEYMAP[e.code]
       if (!action) return
-      if (this.enabled || ['pause', 'map', 'interact', 'jump', 'confirm'].includes(action)) e.preventDefault()
+      if (this.enabled || ['pause', 'map', 'inventory', 'interact', 'jump', 'confirm'].includes(action)) e.preventDefault()
       if (!this.enabled) { this.onAnyKey?.(e, action); return }
       if (!this.held.has(action)) {
         this.held.add(action)

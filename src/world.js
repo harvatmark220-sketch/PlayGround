@@ -43,6 +43,17 @@ export function progressOf(state) {
   return { percent: Math.round((done / total) * 100), visited, bosses, keyItems, totalKeyItems, totalRooms: ROOM_ORDER.length, done, total }
 }
 
+export const RELIC_CATALOG = [
+  { id:'swift_anklet', name:'Swift Anklet', desc:'Move faster and turn quicker.', bonus:{ speed:1.12 } },
+  { id:'keen_edge', name:'Keen Edge', desc:'Nail strikes deal +1 damage.', bonus:{ attack:1 } },
+  { id:'soul_catcher', name:'Soul Catcher', desc:'Gain more soul from hits.', bonus:{ soul:1.35 } },
+  { id:'quick_focus', name:'Quick Focus', desc:'Focus heals faster.', bonus:{ heal:0.72 } },
+  { id:'long_dash', name:'Long Dash', desc:'Dash farther and recovers sooner.', bonus:{ dash:1.25 } },
+  { id:'stone_heart', name:'Stone Heart', desc:'Reduce damage taken from hazards/contact.', bonus:{ guard:1 } },
+]
+export const RELIC_BY_ID = Object.fromEntries(RELIC_CATALOG.map(r=>[r.id,r]))
+export const MAX_RELIC_SLOTS = 2
+
 export function createNewState() {
   return {
     version: SAVE_VERSION,
@@ -54,6 +65,15 @@ export function createNewState() {
     collected: {},
     visited: { c1: true },
     relics: {},
+    inventoryRelics: {},      // owned relic items by id
+    equippedRelics: [],       // equipped relic ids (max slots)
+    relicSlots: 2,
+    echo: null,               // { roomId, x, y, amount }
+    mapMarkers: {},           // roomId -> true
+    quests: {},               // questId -> {status, progress}
+    journalSeen: {},          // enemy type seen/defeated counts
+    npcTalked: {},
+    fastTravelUnlocked: {},
     hpMax: 5, hp: 5, soulMax: 100, soul: 0, geo: 0,
     deaths: 0, time: 0, startedAt: Date.now(), finished: false,
   }
@@ -74,7 +94,22 @@ export function loadState() {
     const s = JSON.parse(raw)
     if (!s || s.version !== SAVE_VERSION || !ROOMS[s.roomId]) return null
     const base = createNewState()
-    return { ...base, ...s, abilities: { ...base.abilities, ...(s.abilities || {}) }, flags: { ...(s.flags || {}) }, collected: { ...(s.collected || {}) }, visited: { ...(s.visited || {}) } }
+    return {
+      ...base, ...s,
+      abilities: { ...base.abilities, ...(s.abilities || {}) },
+      flags: { ...(s.flags || {}) },
+      collected: { ...(s.collected || {}) },
+      visited: { ...(s.visited || {}) },
+      relics: { ...(s.relics || {}) },
+      inventoryRelics: { ...(base.inventoryRelics || {}), ...(s.inventoryRelics || {}) },
+      equippedRelics: Array.isArray(s.equippedRelics) ? s.equippedRelics.filter(Boolean).slice(0, 4) : [],
+      mapMarkers: { ...(s.mapMarkers || {}) },
+      quests: { ...(base.quests || {}), ...(s.quests || {}) },
+      journalSeen: { ...(base.journalSeen || {}), ...(s.journalSeen || {}) },
+      npcTalked: { ...(s.npcTalked || {}) },
+      fastTravelUnlocked: { ...(s.fastTravelUnlocked || {}) },
+      echo: s.echo && s.echo.roomId ? s.echo : null,
+    }
   } catch { return null }
 }
 

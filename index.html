@@ -127,6 +127,7 @@
         <div class="pause-menu">
           <button id="btn-resume" class="btn btn-primary">Resume</button>
           <button id="btn-pause-map" class="btn">View Map</button>
+          <button id="btn-pause-inventory" class="btn">Inventory &amp; Relics</button>
           <button id="btn-pause-sound" class="btn">Sound: On</button>
           <button id="btn-pause-controls" class="btn">Controls</button>
           <button id="btn-pause-settings" class="btn">Graphics &amp; Display</button>
@@ -166,6 +167,33 @@
         <div class="settings-footer">
           <div class="settings-note" id="settings-note">Preset: High</div>
           <button id="btn-settings-close" class="btn btn-primary">Apply &amp; Return</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Inventory -->
+    <section id="inventory-screen" class="screen modal-screen hidden">
+      <div class="panel inventory-panel">
+        <div class="panel-kicker">Relics &amp; Records</div>
+        <h2 class="panel-title">Inventory</h2>
+        <p class="settings-sub">Equip up to 2 relics. Bonuses apply immediately.</p>
+        <div class="inventory-grid">
+          <div>
+            <h3 class="inv-h">Equipped</h3>
+            <div id="inv-equipped" class="inv-list"></div>
+            <h3 class="inv-h">Owned Relics</h3>
+            <div id="inv-owned" class="inv-list"></div>
+          </div>
+          <div>
+            <h3 class="inv-h">Journal</h3>
+            <div id="inv-journal" class="inv-list inv-list-compact"></div>
+            <h3 class="inv-h">Quests</h3>
+            <div id="inv-quests" class="inv-list inv-list-compact"></div>
+          </div>
+        </div>
+        <div class="settings-footer">
+          <div class="settings-note" id="inv-note"></div>
+          <button id="btn-inventory-close" class="btn btn-primary">Close</button>
         </div>
       </div>
     </section>
