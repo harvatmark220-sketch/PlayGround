@@ -13,7 +13,7 @@ export const ROOM_ORDER = [
   'f1', 'f2', 'f3', 'f4',
   'cr1', 'cr2', 'cr3', 'cr4',
   'a1', 'a2', 'a3', 'a4',
-  'k1', 'k2', 'k3', 'ab1', 'ab2', 't1',
+  'k1', 'k2', 'k3', 'ab1', 'ab2', 't1', 's1',
 ]
 
 export const ROOMS = {
@@ -29,7 +29,8 @@ export function biomeOf(room) { return BIOMES[room.biome] || BIOMES.crossroads }
 /** Counts used for the exploration percentage and the ending screen. */
 export function progressOf(state) {
   const visited = ROOM_ORDER.filter(id => state.visited?.[id]).length
-  const bosses = ROOM_ORDER.filter(id => ROOMS[id].boss && state.flags['boss_' + ROOMS[id].boss.type + ''] !== undefined && state.flags[ROOMS[id].boss.flag]).length
+  const bossRooms = ROOM_ORDER.filter(id => ROOMS[id].boss)
+  const bosses = bossRooms.filter(id => state.flags[ROOMS[id].boss.flag]).length
   let keyItems = 0, totalKeyItems = 0
   for (const id of ROOM_ORDER) {
     for (const p of ROOMS[id].pickups || []) {
@@ -38,9 +39,9 @@ export function progressOf(state) {
       if (state.collected?.[p.id] || state.flags['pickup_' + p.id]) keyItems++
     }
   }
-  const total = ROOM_ORDER.length + 3 + totalKeyItems
+  const total = ROOM_ORDER.length + bossRooms.length + totalKeyItems
   const done = visited + bosses + keyItems
-  return { percent: Math.round((done / total) * 100), visited, bosses, keyItems, totalKeyItems, totalRooms: ROOM_ORDER.length, done, total }
+  return { percent: Math.round((done / total) * 100), visited, bosses, keyItems, totalKeyItems, totalRooms: ROOM_ORDER.length, totalBosses: bossRooms.length, done, total }
 }
 
 export const RELIC_CATALOG = [
@@ -89,6 +90,15 @@ export const NPC_DEFS = {
   mote: { name:'Mote', title:'Lost Scout', color:'#ffd7a8' },
 }
 
+export const ENEMY_INFO = {
+  crawler: { name:'Skitterling', desc:'A small armored scavenger that patrols roots and stone ledges.', location:'Crossroads, Forest, Tunnels', behavior:'Walks back and forth; lunges slightly on contact.', detail:'Defeat more to learn: it is harmless alone but dangerous in packs.' , detail2:'Its shell cracks easily when struck from above.'},
+  flyer: { name:'Mothwing', desc:'A restless winged pest drawn to lantern light.', location:'Crossroads, Forest, Crystal, City', behavior:'Hovers and swoops in arcs toward the player.', detail:'Defeat more to learn: it telegraphs swoops with a short flutter.', detail2:'A well-timed strike can knock it out of the air.'},
+  spitter: { name:'Spore Spitter', desc:'A rooted plant-creature that launches toxic spores.', location:'Forest, City edges', behavior:'Stays planted and fires projectiles at range.', detail:'Defeat more to learn: its shots arc and can be dodged by jumping.', detail2:'Close quickly between volleys to strike safely.'},
+  brute: { name:'Mossback Brute', desc:'A heavy moss-armored guardian with crushing strength.', location:'Forest, Kingdom approaches', behavior:'Slow patrol, powerful slam attacks.', detail:'Defeat more to learn: it pauses before slamming, leaving an opening.', detail2:'Keep distance, then punish the recovery.'},
+  wraith: { name:'Hollow Wraith', desc:'A drifting remnant of forgotten souls.', location:'Abyss, Crystal depths', behavior:'Floats through space and dives toward intruders.', detail:'Defeat more to learn: it recoils after a missed dive.', detail2:'Spirit attacks are effective at range.'},
+  guard: { name:'Gilded Guard', desc:'A ruined court sentinel still bound to its oath.', location:'Underground Kingdom', behavior:'Patrols, blocks lanes, and strikes with disciplined force.', detail:'Defeat more to learn: guards protect key routes and drop more Geo.', detail2:'Bait its swing, then counter from behind.'},
+}
+
 export const SHOP_ITEMS = [
   { id:'shop_mask', name:'Mask Shard Meal', desc:'Restore full health now and gain +1 max HP.', cost:220, type:'upgrade', max:1 },
   { id:'shop_soul', name:'Soul Vessel', desc:'Increase max soul by 25.', cost:180, type:'soul', max:2 },
@@ -113,7 +123,9 @@ export function createNewState() {
     equippedRelics: [],       // equipped relic ids (max slots)
     relicSlots: 2,
     echo: null,               // { roomId, x, feet, amount }
+    deathEcho: null,          // { roomId, x, y, amount } recoverable lost geo
     mapMarkers: {},           // roomId -> label
+    mapCustom: {},            // roomId -> custom tag chosen by clicking a room
     quests: {},               // questId -> {status, progress}
     journalSeen: {},          // enemy type seen/defeated counts
     npcTalked: {},
@@ -150,6 +162,7 @@ export function loadState() {
       inventoryRelics: { ...(base.inventoryRelics || {}), ...(s.inventoryRelics || {}) },
       equippedRelics: Array.isArray(s.equippedRelics) ? s.equippedRelics.filter(Boolean).slice(0, 4) : [],
       mapMarkers: { ...(s.mapMarkers || {}) },
+      mapCustom: { ...(s.mapCustom || {}) },
       quests: { ...(base.quests || {}), ...(s.quests || {}) },
       journalSeen: { ...(base.journalSeen || {}), ...(s.journalSeen || {}) },
       npcTalked: { ...(s.npcTalked || {}) },
@@ -157,6 +170,7 @@ export function loadState() {
       shopBought: { ...(s.shopBought || {}) },
       pinsFound: { ...(s.pinsFound || {}) },
       echo: s.echo && s.echo.roomId ? s.echo : null,
+      deathEcho: s.deathEcho && s.deathEcho.roomId ? s.deathEcho : null,
     }
   } catch { return null }
 }

@@ -170,10 +170,28 @@ export const abyss = {
       { id: 'geo_t1_b', x: 1220, y: 520, amount: 25 },
     ],
     enemies: [ E('crawler', 800, GROUND_Y, { minX: 700, maxX: 900, tint: 'abyss' }) ],
-    exits: [LEFT('ab1', 1900, 640)],
+    exits: [LEFT('ab1', 1900, 640), RIGHT('s1', 64, 640)],
     decals: [
       { type: 'crystal', x: 120, y: 640, s: 1.2 }, { type: 'crystal', x: 1850, y: 640, s: 1.1, flip: true },
       { type: 'lantern', x: 700, y: 120, color: '#8be4ff' },
+      { type: 'sign', x: 1820, y: 600, text: 'A sealed challenge →' },
+    ],
+  }),
+  s1: makeRoom({
+    id: 's1', biome: 'abyss', name: 'Forgotten Trial', map: { x: 17, y: 3 }, w: 1400, secret: true, arena: true, ambience: 'abyss',
+    platforms: [G(0, 1400), P(180, 460, 140), P(1080, 460, 140)],
+    boss: { type: 'matriarch', x: 980, y: 640, flag: 'boss_sentinel', arena: { left: 40, right: 1360 }, triggerX: 260, reward: 'relic:stone_heart' },
+    pickups: [
+      PICK('lore_s1', 'lore', 120, 598, { title: 'Forgotten Trial', text: 'An old guardian still rehearses a battle no one remembers. Only the worthy leave with its blessing.' }),
+    ],
+    loot: [
+      { id: 'geo_s1_a', x: 500, y: 604, amount: 40 },
+      { id: 'geo_s1_b', x: 900, y: 604, amount: 40 },
+    ],
+    exits: [LEFT('t1', 1856, 640)],
+    decals: [
+      { type: 'crystal', x: 80, y: 640, s: 1.3 }, { type: 'crystal', x: 1320, y: 640, s: 1.2, flip: true },
+      { type: 'lantern', x: 350, y: 120, color: '#8be4ff' }, { type: 'lantern', x: 1050, y: 120, color: '#8be4ff' },
     ],
   }),
 }
