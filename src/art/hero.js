@@ -3,12 +3,22 @@
 import { TAU, clamp, lerp, easeOut, ease, ribbon, glow, ellipse, rgba, roundRect } from '../utils.js'
 
 const C = {
-  outline: '#140b18', ink: '#281427',
-  cloakLight: '#6fd0c8', cloak: '#2f8f96', cloakMid: '#1f5f72', cloakDark: '#16364a', cloakInner: '#d7f6ef',
-  tunic: '#2a2438', tunicLight: '#564a72', limb: '#1d182b', limbLight: '#433a5f',
-  ivoryLight: '#fffaf0', ivory: '#efe3cf', ivoryMid: '#cdbca5', ivoryDark: '#8f7f82',
-  gold: '#f3c46f', goldDark: '#9b642d', steel: '#dce8f6', steelDark: '#70809d',
-  eye: '#7de7ff', eyeHot: '#e9fbff', scarf: '#d9a15d',
+  outline: '#130a17', ink: '#281427',
+  // Moonlit verdigris cloak — deep teal to luminous sea-glass.
+  cloakLight: '#9af0e4', cloak: '#35a3a4', cloakMid: '#1f6678', cloakDark: '#123447', cloakDeep: '#0b2233', cloakInner: '#f2c07c',
+  // Lamplighter coat under the cloak.
+  tunic: '#28233d', tunicLight: '#544a7c', tunicDark: '#171326',
+  limb: '#1c182c', limbLight: '#463d68',
+  // Mask and curved horns.
+  ivoryLight: '#fffbf2', ivory: '#f2e6d0', ivoryMid: '#cfbb9e', ivoryDark: '#907c79', ivoryShade: '#65555c',
+  hornBase: '#9d836d', hornMid: '#dcc49f', hornTip: '#f8d58a',
+  // Ember scarf and leather gear: warm counterpoint to the cool cloak.
+  scarfLight: '#f5aa68', scarf: '#cd6542', scarfDark: '#8a352d', scarfTrim: '#ffd792',
+  leather: '#6c4433', leatherLight: '#a56b47', leatherDark: '#3b2521',
+  gold: '#f3c46f', goldBright: '#ffe9b0', goldDark: '#9b642d', bronze: '#bb7b3d',
+  steel: '#e4eefb', steelDark: '#70809d', steelDeep: '#46536d',
+  eye: '#7de7ff', eyeHot: '#f0fdff', eyeDeep: '#1c6d9c',
+  lanternGlass: '#ffd487', lanternCore: '#fff7d6', lanternFlame: '#ff9c38',
 }
 
 const clamp01 = v => clamp(v, 0, 1)
@@ -19,33 +29,49 @@ export function drawNail(ctx, x, y, angle, length = 84, glowAmount = 0, scale = 
   ctx.translate(x, y)
   ctx.rotate(angle)
   ctx.scale(scale, scale)
-  // Grip
+  // Grip — oxblood leather with pale cord wrapping.
   ctx.lineCap = 'round'
   ctx.strokeStyle = C.outline; ctx.lineWidth = 10
   ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(4, 0); ctx.stroke()
   ctx.strokeStyle = '#5a2a38'; ctx.lineWidth = 6
   ctx.beginPath(); ctx.moveTo(-13, 0); ctx.lineTo(3, 0); ctx.stroke()
-  ctx.strokeStyle = 'rgba(255,200,170,0.35)'; ctx.lineWidth = 1.6
+  ctx.strokeStyle = 'rgba(255,208,176,0.45)'; ctx.lineWidth = 1.5
   for (let i = -11; i < 2; i += 4) { ctx.beginPath(); ctx.moveTo(i, -2.6); ctx.lineTo(i + 2, 2.6); ctx.stroke() }
-  // Pommel ring
-  ctx.beginPath(); ctx.arc(-17, 0, 4.2, 0, TAU); ctx.fillStyle = C.gold; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = C.outline; ctx.stroke()
-  ctx.beginPath(); ctx.arc(-17, 0, 1.5, 0, TAU); ctx.fillStyle = C.ink; ctx.fill()
-  // Blade
-  const g = ctx.createLinearGradient(8, -5, 8, 5)
-  g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, C.steel); g.addColorStop(0.7, '#a9b8d0'); g.addColorStop(1, C.steelDark)
+  // Pommel ring with a tiny ember-set rivet.
+  ctx.beginPath(); ctx.arc(-17.5, 0, 4.4, 0, TAU)
+  const pg = ctx.createRadialGradient(-19, -1.5, 0.4, -17.5, 0, 4.6)
+  pg.addColorStop(0, C.goldBright); pg.addColorStop(0.65, C.gold); pg.addColorStop(1, C.goldDark)
+  ctx.fillStyle = pg; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = C.outline; ctx.stroke()
+  ctx.beginPath(); ctx.arc(-17.5, 0, 1.6, 0, TAU); ctx.fillStyle = C.ink; ctx.fill()
+  ctx.beginPath(); ctx.arc(-18.2, -0.5, 0.65, 0, TAU); ctx.fillStyle = C.lanternFlame; ctx.fill()
+  // Blade — cold folded steel with a bright bevel.
+  const g = ctx.createLinearGradient(8, -5.4, 8, 5.4)
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.32, C.steel); g.addColorStop(0.68, '#a9b9d2'); g.addColorStop(1, C.steelDark)
   ctx.beginPath()
-  ctx.moveTo(8, -5.2); ctx.lineTo(length - 18, -4.4); ctx.quadraticCurveTo(length - 4, -2.4, length + 3, 0)
-  ctx.quadraticCurveTo(length - 4, 2.4, length - 18, 4.4); ctx.lineTo(8, 5.2); ctx.closePath()
+  ctx.moveTo(8, -5.4); ctx.lineTo(length - 18, -4.6); ctx.quadraticCurveTo(length - 5, -2.7, length + 4, 0)
+  ctx.quadraticCurveTo(length - 5, 2.7, length - 18, 4.6); ctx.lineTo(8, 5.4); ctx.closePath()
   ctx.fillStyle = g; ctx.fill()
   ctx.lineWidth = 2.3; ctx.strokeStyle = C.outline; ctx.lineJoin = 'round'; ctx.stroke()
-  // Fuller line
+  // Lower bevel shadow and upper glint.
+  ctx.beginPath(); ctx.moveTo(11, 3.4); ctx.lineTo(length - 17, 2.9); ctx.lineWidth = 1.1; ctx.strokeStyle = 'rgba(47,67,103,0.45)'; ctx.stroke()
+  ctx.beginPath(); ctx.moveTo(11, -3.6); ctx.lineTo(length - 17, -3.0); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.stroke()
+  // Fuller and engraved lamplighter's marks near the guard.
   ctx.beginPath(); ctx.moveTo(12, 0.2); ctx.lineTo(length - 16, 0.2); ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.stroke()
-  // Guard (swept quillons)
+  ctx.strokeStyle = 'rgba(243,196,111,0.9)'; ctx.lineWidth = 1.15; ctx.lineJoin = 'miter'
+  for (const gx of [15, 21]) {
+    ctx.beginPath(); ctx.moveTo(gx - 2.2, 0); ctx.lineTo(gx, -1.7); ctx.lineTo(gx + 2.2, 0); ctx.lineTo(gx, 1.7); ctx.closePath(); ctx.stroke()
+  }
+  // Guard — swept brass quillons with a lantern-flame boss.
+  const gg = ctx.createLinearGradient(4, -11, 10, 11)
+  gg.addColorStop(0, C.goldBright); gg.addColorStop(0.5, C.gold); gg.addColorStop(1, C.goldDark)
   ctx.beginPath()
-  ctx.moveTo(6, -11); ctx.quadraticCurveTo(10, -6, 8, -2); ctx.lineTo(8, 2); ctx.quadraticCurveTo(10, 6, 6, 11)
-  ctx.quadraticCurveTo(3.5, 6, 4, 0); ctx.quadraticCurveTo(3.5, -6, 6, -11); ctx.closePath()
-  ctx.fillStyle = C.gold; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = C.outline; ctx.stroke()
-  ctx.beginPath(); ctx.arc(6, 0, 2.2, 0, TAU); ctx.fillStyle = '#fff1c2'; ctx.fill()
+  ctx.moveTo(6, -11.5); ctx.quadraticCurveTo(10.5, -6, 8.2, -2); ctx.lineTo(8.2, 2); ctx.quadraticCurveTo(10.5, 6, 6, 11.5)
+  ctx.quadraticCurveTo(3.2, 6, 3.8, 0); ctx.quadraticCurveTo(3.2, -6, 6, -11.5); ctx.closePath()
+  ctx.fillStyle = gg; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = C.outline; ctx.stroke()
+  ctx.beginPath(); ctx.arc(6, 0, 2.5, 0, TAU)
+  const bg = ctx.createRadialGradient(5.3, -0.7, 0.2, 6, 0, 2.6)
+  bg.addColorStop(0, '#fffbe8'); bg.addColorStop(0.55, C.gold); bg.addColorStop(1, C.bronze)
+  ctx.fillStyle = bg; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = C.outline; ctx.stroke()
   if (glowAmount > 0) {
     ctx.globalCompositeOperation = 'lighter'
     const lg = ctx.createLinearGradient(8, 0, length, 0)
@@ -57,8 +83,9 @@ export function drawNail(ctx, x, y, angle, length = 84, glowAmount = 0, scale = 
 }
 
 function cloakGradient(ctx) {
-  const g = ctx.createLinearGradient(-10, -66, -14, 4)
-  g.addColorStop(0, C.cloakLight); g.addColorStop(0.28, C.cloak); g.addColorStop(0.62, C.cloakMid); g.addColorStop(1, C.cloakDark)
+  const g = ctx.createLinearGradient(-10, -66, -18, 8)
+  g.addColorStop(0, C.cloakLight); g.addColorStop(0.22, C.cloak); g.addColorStop(0.52, C.cloakMid)
+  g.addColorStop(0.8, C.cloakDark); g.addColorStop(1, C.cloakDeep)
   return g
 }
 
@@ -153,9 +180,13 @@ function drawCloak(ctx, p, t, pose) {
   for (let i = 0; i < pts.length - 1; i++) rim.push([pts[i][0] - 1, pts[i][1] - widths[i] * 0.34])
   ctx.beginPath(); ctx.moveTo(rim[0][0], rim[0][1])
   for (let i = 1; i < rim.length; i++) ctx.lineTo(rim[i][0], rim[i][1])
-  ctx.strokeStyle = 'rgba(255,164,128,0.62)'; ctx.lineWidth = 2.1; ctx.lineCap = 'round'; ctx.stroke()
+  ctx.strokeStyle = 'rgba(255,174,126,0.72)'; ctx.lineWidth = 2.1; ctx.lineCap = 'round'; ctx.stroke()
+  // Moon-pale inner sheen tracing just below the rim.
+  ctx.beginPath(); ctx.moveTo(rim[1][0] + 1, rim[1][1] + 5)
+  for (let i = 2; i < rim.length; i++) ctx.lineTo(rim[i][0] + 1, rim[i][1] + 5)
+  ctx.strokeStyle = 'rgba(190,246,255,0.36)'; ctx.lineWidth = 1.4; ctx.stroke()
   // Folds
-  ctx.strokeStyle = 'rgba(60,8,26,0.55)'; ctx.lineWidth = 2.2
+  ctx.strokeStyle = 'rgba(22,10,32,0.55)'; ctx.lineWidth = 2.2
   ctx.beginPath()
   ctx.moveTo(pts[1][0] + 2, pts[1][1] + 2)
   ctx.quadraticCurveTo(pts[2][0] + 4, pts[2][1] + 2, pts[3][0] + 7, pts[3][1] + 1)
@@ -164,7 +195,85 @@ function drawCloak(ctx, p, t, pose) {
   ctx.moveTo(pts[2][0] - 2, pts[2][1] - 5)
   ctx.quadraticCurveTo(pts[3][0] - 3, pts[3][1] - 3, pts[4][0] - 2, pts[4][1] - 1)
   ctx.stroke()
+  // Gold-thread embroidery along the trailing hem.
+  ctx.save()
+  ctx.setLineDash([4.2, 3.4]); ctx.lineCap = 'round'
+  ctx.strokeStyle = 'rgba(255,222,158,0.55)'; ctx.lineWidth = 1.25
+  ctx.beginPath(); ctx.moveTo(rim[1][0] + 1, rim[1][1] + 8.5)
+  for (let i = 2; i < rim.length; i++) ctx.lineTo(rim[i][0] + 1, rim[i][1] + 8.5)
+  ctx.stroke(); ctx.restore()
   ctx.restore()
+}
+
+/** Ember scarf tails streaming from Wren's collar. */
+function drawScarf(ctx, time, pose, p) {
+  const { motion, bob, run, crouch, tilt } = pose
+  const t = time
+  const s1 = Math.sin(t * 3.4), s2 = Math.sin(t * 3.4 + 1.1), s3 = Math.sin(t * 3.4 + 2.2), s4 = Math.sin(t * 3.4 + 3.1)
+  const breathe = Math.sin(t * 1.8) * 1.1
+  let pts, pts2, widths, widths2
+  if (motion === 'run') {
+    const rs = Math.sin(run * 2)
+    pts = [[-7, -56 + bob], [-22, -57 + bob + rs * 3], [-40, -53 + s2 * 4], [-58, -46 + s3 * 5], [-76, -38 + s4 * 5 + rs * 2]]
+    pts2 = [[-6, -53 + bob], [-20, -49 + bob - rs * 2], [-36, -42 + s3 * 3], [-52, -34 + s4 * 4 + rs * 3], [-67, -25 + s1 * 4]]
+    widths = [11, 14, 13, 10, 3]; widths2 = [8, 10, 9, 7, 2]
+  } else if (motion === 'dash') {
+    const ds = Math.sin(t * 30) * 2.2
+    pts = [[-6, -57 + bob], [-26, -58 + ds], [-50, -56 + ds], [-76, -52 + s1], [-104, -46 + s2]]
+    pts2 = [[-5, -54 + bob], [-24, -50 + ds], [-47, -43 + ds * 0.7], [-72, -36 + s2], [-94, -28 + s3]]
+    widths = [11, 14, 12, 9, 2]; widths2 = [8, 10, 8, 6, 2]
+  } else if (motion === 'jump') {
+    pts = [[-7, -56 + bob], [-21, -61 + bob], [-36, -62 + s2 * 2], [-52, -57 + s1 * 2], [-64, -49 + s2]]
+    pts2 = [[-5, -53 + bob], [-18, -53 + bob], [-32, -47 + s3 * 2], [-45, -38 + s4 * 2], [-54, -28 + s1 * 2]]
+    widths = [11, 13, 12, 9, 2]; widths2 = [8, 9, 8, 6, 2]
+  } else if (motion === 'fall') {
+    pts = [[-7, -56 + bob], [-22, -63 + bob], [-39, -65 + s2 * 2.5], [-56, -62 + s3 * 2.5], [-72, -54 + s1 * 3]]
+    pts2 = [[-5, -53 + bob], [-19, -54 + bob], [-35, -49 + s4 * 2.5], [-50, -40 + s2 * 3], [-63, -31 + s3 * 3]]
+    widths = [11, 13, 12, 9, 2]; widths2 = [8, 9, 8, 6, 2]
+  } else if (motion === 'heal') {
+    pts = [[-7, -53 + bob], [-20, -50 + bob], [-33, -43 + s2 * 1.5], [-45, -34 + s1 * 2], [-55, -24 + s2 * 2]]
+    pts2 = [[-6, -50 + bob], [-17, -43 + bob], [-27, -34 + s3 * 1.5], [-36, -24 + s4 * 1.5], [-42, -14 + s1 * 1.5]]
+    widths = [11, 13, 11, 8, 2]; widths2 = [8, 9, 7, 5, 2]
+  } else if (motion === 'rest') {
+    pts = [[-2, -31 + bob], [-14, -28 + bob], [-26, -21 + s2], [-37, -11 + s1 * 0.8], [-45, 1 + s2 * 0.7]]
+    pts2 = [[-2, -28 + bob], [-11, -23 + bob], [-20, -15 + s3], [-28, -5 + s4 * 0.6], [-33, 4 + s1 * 0.6]]
+    widths = [10, 13, 12, 9, 3]; widths2 = [7, 9, 8, 6, 2]
+  } else if (motion === 'hurt') {
+    pts = [[-2, -56 + bob], [-16, -58 + bob], [-31, -54 + s2 * 2], [-46, -45 + s3 * 3], [-58, -34 + s1 * 3]]
+    pts2 = [[-1, -53 + bob], [-13, -49 + bob], [-26, -42 + s4 * 2], [-38, -33 + s2 * 3], [-47, -23 + s3 * 3]]
+    widths = [11, 13, 12, 9, 2]; widths2 = [8, 9, 8, 6, 2]
+  } else if (motion === 'attack') {
+    const lunge = pose.lunge || 0
+    pts = [[-6 - lunge * 0.15, -57 + bob], [-24 - lunge * 0.35, -56 + bob + s2 * 2], [-44 - lunge * 0.5, -50 + s3 * 3], [-64 - lunge * 0.6, -42 + s4 * 4], [-80 - lunge * 0.7, -32 + s1 * 4]]
+    pts2 = [[-5 - lunge * 0.1, -54 + bob], [-20 - lunge * 0.3, -49 + bob], [-38 - lunge * 0.45, -41 + s4 * 3], [-55 - lunge * 0.55, -32 + s2 * 3], [-69 - lunge * 0.65, -22 + s3 * 3]]
+    widths = [11, 14, 12, 9, 2]; widths2 = [8, 10, 8, 6, 2]
+  } else {
+    pts = [[-7, -56 + bob], [-22, -55 + bob + breathe * 0.25], [-38, -50 + s2 * 1.8], [-54, -44 + s3 * 2.4], [-68, -36 + s1 * 2.8]]
+    pts2 = [[-6, -53 + bob], [-20, -48 + bob + breathe * 0.2], [-34, -41 + s3 * 1.6], [-48, -33 + s4 * 2.2], [-61, -24 + s2 * 2.6]]
+    widths = [11, 14, 12, 9, 2]; widths2 = [8, 10, 8, 6, 2]
+  }
+  const paint = (points, ws, dark) => {
+    ctx.save()
+    ribbon(ctx, points, ws)
+    const g = ctx.createLinearGradient(-6, -58, -70, -30)
+    if (dark) { g.addColorStop(0, C.scarfDark); g.addColorStop(0.6, C.scarf); g.addColorStop(1, C.scarfDark) }
+    else { g.addColorStop(0, C.scarf); g.addColorStop(0.55, C.scarfLight); g.addColorStop(1, C.scarf) }
+    ctx.fillStyle = g; ctx.fill()
+    ctx.strokeStyle = C.outline; ctx.lineWidth = 2.7; ctx.lineJoin = 'round'; ctx.stroke()
+    // fold and gold-thread hem
+    ctx.beginPath(); ctx.moveTo(points[1][0], points[1][1])
+    for (let i = 2; i < points.length - 1; i++) ctx.lineTo(points[i][0], points[i][1] - (dark ? -1.5 : 1.5))
+    ctx.strokeStyle = dark ? 'rgba(50,12,22,0.35)' : 'rgba(255,214,160,0.42)'; ctx.lineWidth = 1.3; ctx.stroke()
+    const tail = points[points.length - 1]
+    ctx.fillStyle = C.scarfTrim
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath(); ctx.arc(tail[0] - 2 + i * 2.2, tail[1] + (i - 1) * 2.2, 1.05, 0, TAU); ctx.fill()
+    }
+    ctx.restore()
+  }
+  // long shadow tail behind, then the bright leading tail
+  paint(pts2, widths2, true)
+  paint(pts, widths, false)
 }
 
 function limb(ctx, pts, dark = false, width = 6) {
@@ -215,104 +324,224 @@ function drawLegs(ctx, pose) {
   }
   // back leg
   limb(ctx, [[-2, hipY], b.knee, b.foot], true, 5.5)
-  // boots
+  const kneeGuard = (k, back) => {
+    ctx.save(); ctx.translate(k[0], k[1]); ctx.rotate(-0.12)
+    ctx.beginPath(); ctx.ellipse(0, 0, 5.8, 4.5, 0, 0, TAU)
+    const kg = ctx.createLinearGradient(-4, -4, 4, 4)
+    if (back) { kg.addColorStop(0, '#4a3d58'); kg.addColorStop(1, '#241d33') }
+    else { kg.addColorStop(0, C.leatherLight); kg.addColorStop(0.55, C.leather); kg.addColorStop(1, C.leatherDark) }
+    ctx.fillStyle = kg; ctx.fill(); ctx.strokeStyle = C.outline; ctx.lineWidth = 1.6; ctx.stroke()
+    if (!back) {
+      ctx.beginPath(); ctx.arc(-1.2, -0.8, 1.1, 0, TAU); ctx.fillStyle = C.gold; ctx.fill()
+      ctx.beginPath(); ctx.moveTo(-3.8, 2.2); ctx.quadraticCurveTo(0, 3.6, 3.8, 2.1); ctx.strokeStyle = 'rgba(255,220,170,0.34)'; ctx.lineWidth = 1; ctx.stroke()
+    }
+    ctx.restore()
+  }
+  kneeGuard(b.knee, true)
+  // boots — layered leather, folded cuff, brass toe cap
   const boot = (foot, back) => {
     ctx.save(); ctx.translate(foot[0], foot[1])
-    // boot upper
-    ctx.fillStyle = back ? '#1a1524' : '#2a2137'
-    ctx.strokeStyle = C.outline; ctx.lineWidth = 1.8
-    ctx.beginPath(); ctx.moveTo(-7, -2); ctx.quadraticCurveTo(0, -7, 9, -2); ctx.quadraticCurveTo(14, 0, 10, 2.8); ctx.lineTo(-7, 2.8); ctx.closePath(); ctx.fill(); ctx.stroke()
-    // cuff
-    ctx.strokeStyle = back ? '#3a3048' : '#5a4a68'; ctx.lineWidth = 2.2
-    ctx.beginPath(); ctx.moveTo(-4, -4.5); ctx.quadraticCurveTo(1, -6.5, 7, -4.5); ctx.stroke()
-    // highlight
-    ctx.strokeStyle = 'rgba(240,205,170,0.42)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-3, -2.2); ctx.lineTo(6, -3.4); ctx.stroke()
+    // sole
+    ctx.fillStyle = '#120c18'
+    ctx.beginPath(); ctx.ellipse(3.2, 3.2, 10.4, 3.2, 0, 0, TAU); ctx.fill()
+    // boot body
+    const bg = ctx.createLinearGradient(-6, -7, 8, 4)
+    if (back) { bg.addColorStop(0, '#34293f'); bg.addColorStop(0.6, '#221a2e'); bg.addColorStop(1, '#15101f') }
+    else { bg.addColorStop(0, '#6d5064'); bg.addColorStop(0.45, '#3d2f4d'); bg.addColorStop(1, '#221a30') }
+    ctx.fillStyle = bg; ctx.strokeStyle = C.outline; ctx.lineWidth = 1.9; ctx.lineJoin = 'round'
+    ctx.beginPath(); ctx.moveTo(-7.2, -3); ctx.quadraticCurveTo(-4.5, -8, 1, -7.4); ctx.quadraticCurveTo(6.5, -6.8, 9.6, -2.8)
+    ctx.quadraticCurveTo(14.6, -0.6, 12.2, 2.6); ctx.lineTo(-7.2, 2.8); ctx.closePath(); ctx.fill(); ctx.stroke()
+    // folded cuff
+    ctx.fillStyle = back ? '#3b2e49' : C.leather
+    ctx.beginPath(); ctx.moveTo(-5.6, -6.3); ctx.quadraticCurveTo(0, -9.3, 7.4, -5.6); ctx.quadraticCurveTo(8, -3.4, 6.6, -2.4); ctx.quadraticCurveTo(0.4, -5.6, -5.4, -3.4); ctx.closePath(); ctx.fill(); ctx.strokeStyle = C.outline; ctx.lineWidth = 1.5; ctx.stroke()
+    if (!back) {
+      // brass buckle and toe cap
+      ctx.fillStyle = C.gold; ctx.strokeStyle = C.outline; ctx.lineWidth = 1
+      ctx.beginPath(); ctx.arc(1.2, -5.2, 1.6, 0, TAU); ctx.fill(); ctx.stroke()
+      const tg = ctx.createLinearGradient(7, -3, 12, 2)
+      tg.addColorStop(0, C.goldBright); tg.addColorStop(0.5, C.gold); tg.addColorStop(1, C.goldDark)
+      ctx.beginPath(); ctx.moveTo(8.2, -3.8); ctx.quadraticCurveTo(14.4, -1, 12.2, 2.6); ctx.lineTo(7.4, 2.7); ctx.quadraticCurveTo(9.4, -0.4, 8.2, -3.8); ctx.closePath(); ctx.fillStyle = tg; ctx.fill(); ctx.strokeStyle = C.outline; ctx.lineWidth = 1.2; ctx.stroke()
+      // warm highlight
+      ctx.strokeStyle = 'rgba(255,225,190,0.5)'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(-3.8, -4.2); ctx.quadraticCurveTo(0.4, -5.4, 4.6, -4); ctx.stroke()
+    } else {
+      ctx.strokeStyle = 'rgba(220,190,170,0.22)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-2.4, -3.4); ctx.quadraticCurveTo(3.2, -4.6, 7.4, -2.2); ctx.stroke()
+    }
     ctx.restore()
   }
   boot(b.foot, true)
-  // front leg
+  // front leg with pale legging wrap
   limb(ctx, [[1, hipY], f.knee, f.foot], false, 5.8)
+  // cloth wraps just above the front boot
+  const wrapDx = f.knee[0] - f.foot[0], wrapDy = f.knee[1] - f.foot[1]
+  const wl = Math.hypot(wrapDx, wrapDy) || 1
+  const wx = f.foot[0] + wrapDx / wl * 9, wy = f.foot[1] + wrapDy / wl * 9
+  const ang = Math.atan2(wrapDy, wrapDx)
+  ctx.save(); ctx.translate(wx, wy); ctx.rotate(ang + Math.PI / 2)
+  for (let i = -1; i <= 1; i++) {
+    ctx.strokeStyle = i === 0 ? C.ivoryMid : 'rgba(205,187,158,0.65)'; ctx.lineWidth = 1.6; ctx.lineCap = 'round'
+    ctx.beginPath(); ctx.moveTo(-3.4, i * 2.4); ctx.lineTo(3.4, i * 2.4); ctx.stroke()
+  }
+  ctx.restore()
+  kneeGuard(f.knee, false)
   boot(f.foot, false)
 }
 
 function drawMask(ctx, hx, hy, rot, eyeGlow, t, heal = false) {
   ctx.save()
   ctx.translate(hx, hy); ctx.rotate(rot)
-  // Horns behind the mask face
-  const hornGrad = ctx.createLinearGradient(0, 10, 0, -44)
-  hornGrad.addColorStop(0, C.ivoryMid); hornGrad.addColorStop(0.45, C.ivory); hornGrad.addColorStop(1, C.ivoryLight)
-  // back horn (left)
-  ctx.beginPath()
-  ctx.moveTo(-10, -6)
-  ctx.bezierCurveTo(-14, -20, -23, -30, -31, -42)
-  ctx.bezierCurveTo(-22, -36, -10, -26, -2, -12)
-  ctx.closePath()
-  ctx.fillStyle = hornGrad; ctx.fill(); ctx.strokeStyle = C.outline; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.stroke()
-  // front horn (right)
-  ctx.beginPath()
-  ctx.moveTo(4, -12)
-  ctx.bezierCurveTo(10, -26, 19, -36, 28, -46)
-  ctx.bezierCurveTo(22, -33, 16, -20, 12, -6)
-  ctx.closePath()
-  ctx.fillStyle = hornGrad; ctx.fill(); ctx.strokeStyle = C.outline; ctx.lineWidth = 2.5; ctx.stroke()
-  // horn ridges
-  ctx.strokeStyle = 'rgba(95,73,74,0.45)'; ctx.lineWidth = 1.3
-  ctx.beginPath(); ctx.moveTo(-15, -20); ctx.lineTo(-10, -17); ctx.moveTo(-20, -28); ctx.lineTo(-15, -26); ctx.moveTo(16, -25); ctx.lineTo(20, -28); ctx.moveTo(12, -18); ctx.lineTo(16, -21); ctx.stroke()
 
-  // Mask shell
-  const g = ctx.createLinearGradient(-12, -22, 10, 22)
-  g.addColorStop(0, C.ivoryLight); g.addColorStop(0.45, C.ivory); g.addColorStop(0.8, C.ivoryMid); g.addColorStop(1, C.ivoryDark)
+  // ── Raised hood framing the mask ─────────────────────────────────────────
+  const hoodGrad = ctx.createLinearGradient(-24, -26, 20, 24)
+  hoodGrad.addColorStop(0, C.cloakLight); hoodGrad.addColorStop(0.28, C.cloakMid); hoodGrad.addColorStop(0.72, C.cloakDark); hoodGrad.addColorStop(1, C.cloakDeep)
   ctx.beginPath()
-  ctx.moveTo(0, -21)
-  ctx.bezierCurveTo(12, -22, 20, -11, 19, 0)
-  ctx.bezierCurveTo(18, 10, 11, 19, 3, 24)
-  ctx.bezierCurveTo(-6, 19, -16, 10, -17, -1)
-  ctx.bezierCurveTo(-18, -13, -10, -21, 0, -21)
+  ctx.moveTo(-19, 21)
+  ctx.bezierCurveTo(-28, 8, -27, -15, -9, -25)
+  ctx.quadraticCurveTo(0, -30, 9, -25)
+  ctx.bezierCurveTo(27, -15, 28, 8, 19, 21)
+  ctx.quadraticCurveTo(12, 27, 5, 23)
+  ctx.lineTo(-5, 23)
+  ctx.quadraticCurveTo(-12, 27, -19, 21)
+  ctx.closePath()
+  ctx.fillStyle = hoodGrad; ctx.fill()
+  ctx.strokeStyle = C.outline; ctx.lineWidth = 2.7; ctx.lineJoin = 'round'; ctx.stroke()
+  // pale moonlit piping inside the hood rim
+  ctx.beginPath(); ctx.moveTo(-15, 17); ctx.bezierCurveTo(-22, 6, -21, -12, -7, -20)
+  ctx.quadraticCurveTo(0, -24, 7, -20); ctx.bezierCurveTo(21, -12, 22, 6, 15, 17)
+  ctx.strokeStyle = 'rgba(255,215,158,0.5)'; ctx.lineWidth = 1.25; ctx.stroke()
+  // hood stitch marks
+  ctx.strokeStyle = 'rgba(10,30,46,0.55)'; ctx.lineWidth = 1.2
+  ctx.beginPath(); ctx.moveTo(-18, 14); ctx.lineTo(-16, 17); ctx.moveTo(18, 14); ctx.lineTo(16, 17); ctx.stroke()
+
+  // ── Swept crescent horns, darker at the roots and gilded at the tips ─────
+  const hornTipG = ctx.createLinearGradient(-8, -8, -38, -45)
+  hornTipG.addColorStop(0, C.hornBase); hornTipG.addColorStop(0.48, C.hornMid); hornTipG.addColorStop(1, C.hornTip)
+  // far horn (left)
+  ctx.beginPath()
+  ctx.moveTo(-15, -5)
+  ctx.bezierCurveTo(-21, -18, -32, -28, -37, -45)
+  ctx.bezierCurveTo(-29, -32, -19, -22, -3, -13)
+  ctx.quadraticCurveTo(-8, -7, -15, -5)
+  ctx.closePath()
+  ctx.fillStyle = hornTipG; ctx.fill(); ctx.strokeStyle = C.outline; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.stroke()
+  // near horn (right), a little taller and swept up like a crescent moon
+  const hornTipG2 = ctx.createLinearGradient(8, -8, 35, -48)
+  hornTipG2.addColorStop(0, C.hornBase); hornTipG2.addColorStop(0.46, C.hornMid); hornTipG2.addColorStop(1, C.hornTip)
+  ctx.beginPath()
+  ctx.moveTo(4, -14)
+  ctx.bezierCurveTo(15, -21, 27, -31, 36, -48)
+  ctx.bezierCurveTo(30, -32, 21, -20, 14, -7)
+  ctx.quadraticCurveTo(8, -8, 4, -14)
+  ctx.closePath()
+  ctx.fillStyle = hornTipG2; ctx.fill(); ctx.strokeStyle = C.outline; ctx.lineWidth = 2.6; ctx.stroke()
+  // horn growth ridges
+  ctx.strokeStyle = 'rgba(105,80,76,0.5)'; ctx.lineWidth = 1.25; ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.moveTo(-18, -17); ctx.quadraticCurveTo(-15, -19, -12, -17)
+  ctx.moveTo(-24, -25); ctx.quadraticCurveTo(-21, -27, -19, -25)
+  ctx.moveTo(-30, -33); ctx.quadraticCurveTo(-28, -35, -26, -34)
+  ctx.moveTo(15, -17); ctx.quadraticCurveTo(18, -19, 21, -18)
+  ctx.moveTo(21, -25); ctx.quadraticCurveTo(24, -27, 27, -27)
+  ctx.stroke()
+  // small chip in the near horn
+  ctx.fillStyle = C.outline
+  ctx.beginPath(); ctx.moveTo(29.5, -35.5); ctx.lineTo(32.5, -37); ctx.lineTo(28.5, -31.5); ctx.closePath(); ctx.fill()
+  // brass ring inlaid on the far horn, with a swinging ember charm
+  ctx.strokeStyle = C.outline; ctx.lineWidth = 3.6; ctx.lineCap = 'butt'
+  ctx.beginPath(); ctx.moveTo(-23.5, -15); ctx.lineTo(-14.5, -20.5); ctx.stroke()
+  ctx.strokeStyle = C.gold; ctx.lineWidth = 2.1
+  ctx.beginPath(); ctx.moveTo(-23.5, -15); ctx.lineTo(-14.5, -20.5); ctx.stroke()
+  const charmSway = Math.sin(t * 2.6) * 2.4
+  ctx.strokeStyle = C.goldDark; ctx.lineWidth = 1.2
+  ctx.beginPath(); ctx.moveTo(-22, -15.4); ctx.quadraticCurveTo(-23 + charmSway * 0.5, -10, -22 + charmSway, -5.5); ctx.stroke()
+  ctx.beginPath(); ctx.arc(-22 + charmSway, -4.2, 2.1, 0, TAU)
+  const cg = ctx.createRadialGradient(-22.7 + charmSway, -4.8, 0.2, -22 + charmSway, -4.2, 2.3)
+  cg.addColorStop(0, '#fff8dd'); cg.addColorStop(0.55, C.gold); cg.addColorStop(1, C.goldDark)
+  ctx.fillStyle = cg; ctx.fill(); ctx.strokeStyle = C.outline; ctx.lineWidth = 1.1; ctx.stroke()
+
+  // ── Carved mask shell ────────────────────────────────────────────────────
+  const g = ctx.createLinearGradient(-15, -22, 14, 26)
+  g.addColorStop(0, C.ivoryLight); g.addColorStop(0.42, C.ivory); g.addColorStop(0.78, C.ivoryMid); g.addColorStop(1, C.ivoryDark)
+  ctx.beginPath()
+  ctx.moveTo(0, -22)
+  ctx.bezierCurveTo(12, -23, 20, -14, 20, -4)
+  ctx.bezierCurveTo(21, 5, 16, 13, 9, 19)
+  ctx.bezierCurveTo(5, 23, 2, 25, 0, 26)
+  ctx.bezierCurveTo(-2, 25, -5, 23, -9, 19)
+  ctx.bezierCurveTo(-16, 13, -21, 5, -20, -4)
+  ctx.bezierCurveTo(-19, -14, -11, -23, 0, -22)
   ctx.closePath()
   ctx.fillStyle = g; ctx.fill()
   ctx.strokeStyle = C.outline; ctx.lineWidth = 2.8; ctx.lineJoin = 'round'; ctx.stroke()
-  // soft top highlight
-  ctx.beginPath(); ctx.ellipse(-5, -10, 7, 4.5, -0.5, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fill()
-  // cheek shading
-  ctx.beginPath(); ctx.moveTo(13, 7); ctx.quadraticCurveTo(10, 17, 3, 22); ctx.quadraticCurveTo(10, 17, 12, 8); ctx.closePath(); ctx.fillStyle = 'rgba(112,88,88,0.32)'; ctx.fill()
-  // cracks
-  ctx.strokeStyle = 'rgba(98,76,76,0.55)'; ctx.lineWidth = 1.2
-  ctx.beginPath(); ctx.moveTo(-6, -19); ctx.lineTo(-4, -12); ctx.lineTo(-7, -7); ctx.stroke()
-  ctx.beginPath(); ctx.moveTo(11, 13); ctx.lineTo(7, 15); ctx.lineTo(6, 19); ctx.stroke()
-  // Eyes
-  const blink = (Math.sin(t * 0.9) > 0.985 || (Math.sin(t * 1.7 + 0.4) > 0.992)) ? 0.12 : 1
+  // polished brow highlight and cool cheek shadow
+  ctx.beginPath(); ctx.ellipse(-6, -10, 7, 4.2, -0.52, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fill()
+  ctx.beginPath(); ctx.moveTo(14, 5); ctx.quadraticCurveTo(12, 16, 3, 23); ctx.quadraticCurveTo(11, 17, 12.5, 7); ctx.closePath(); ctx.fillStyle = 'rgba(98,78,94,0.32)'; ctx.fill()
+  ctx.beginPath(); ctx.moveTo(-15, 3); ctx.quadraticCurveTo(-13, 12, -6, 18); ctx.strokeStyle = 'rgba(255,250,236,0.45)'; ctx.lineWidth = 1.6; ctx.stroke()
+  // carved hairline cracks, one mended in gold (kintsugi)
+  ctx.strokeStyle = 'rgba(92,70,72,0.55)'; ctx.lineWidth = 1.2
+  ctx.beginPath(); ctx.moveTo(11, 12); ctx.lineTo(7.5, 15); ctx.lineTo(6.5, 19); ctx.stroke()
+  ctx.beginPath(); ctx.moveTo(4, 21); ctx.lineTo(2.5, 24); ctx.stroke()
+  ctx.strokeStyle = C.outline; ctx.lineWidth = 2.3
+  ctx.beginPath(); ctx.moveTo(-14, -13); ctx.lineTo(-11, -11); ctx.lineTo(-12.5, -6); ctx.stroke()
+  ctx.strokeStyle = C.gold; ctx.lineWidth = 1.15
+  ctx.beginPath(); ctx.moveTo(-14, -13); ctx.lineTo(-11, -11); ctx.lineTo(-12.5, -6); ctx.stroke()
+  // lamplighter's brow sigil: a brass flame-diamond
+  ctx.save(); ctx.translate(1.5, -14.2)
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, 0, 0, 7.5, C.gold, 0.22); ctx.restore()
+  ctx.strokeStyle = C.goldDark; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(0, -4.4); ctx.lineTo(3, 0); ctx.lineTo(0, 4.4); ctx.lineTo(-3, 0); ctx.closePath(); ctx.stroke()
+  ctx.strokeStyle = C.gold; ctx.lineWidth = 1.15; ctx.beginPath(); ctx.moveTo(0, -4.4); ctx.lineTo(3, 0); ctx.lineTo(0, 4.4); ctx.lineTo(-3, 0); ctx.closePath(); ctx.stroke()
+  ctx.fillStyle = C.lanternCore; ctx.beginPath(); ctx.arc(0, 0, 1.05, 0, TAU); ctx.fill()
+  ctx.restore()
+  // ember cheek paint
+  ctx.strokeStyle = 'rgba(205,101,66,0.88)'; ctx.lineWidth = 1.75; ctx.lineCap = 'round'
+  ctx.beginPath(); ctx.moveTo(-14.5, 6.5); ctx.lineTo(-10.5, 13); ctx.moveTo(-10.8, 5.5); ctx.lineTo(-7.4, 11); ctx.stroke()
+  ctx.beginPath(); ctx.moveTo(14, 5.5); ctx.lineTo(11, 12.5); ctx.moveTo(10.2, 5.2); ctx.lineTo(8, 10.6); ctx.stroke()
+  // chin seam
+  ctx.strokeStyle = 'rgba(90,64,68,0.55)'; ctx.lineWidth = 1.35
+  ctx.beginPath(); ctx.moveTo(-2, 13); ctx.quadraticCurveTo(3, 18, 2.2, 23); ctx.stroke()
+
+  // ── Eyes ─────────────────────────────────────────────────────────────────
+  const blink = heal ? 0 : ((t % 5.2) > 5.02 ? 0.12 : 1)
   if (heal) {
-    ctx.strokeStyle = '#3a2232'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'
-    ctx.beginPath(); ctx.moveTo(-7, -1); ctx.quadraticCurveTo(-3, 2, 1, -1); ctx.stroke()
-    ctx.beginPath(); ctx.moveTo(6, -1); ctx.quadraticCurveTo(10, 2, 14, -1); ctx.stroke()
+    ctx.strokeStyle = '#3a2232'; ctx.lineWidth = 2.7; ctx.lineCap = 'round'
+    ctx.beginPath(); ctx.moveTo(-8.5, -1.2); ctx.quadraticCurveTo(-3.5, 2.6, 1.4, -1.4); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(5.6, -1.2); ctx.quadraticCurveTo(10.4, 2.6, 15, -1.6); ctx.stroke()
+    ctx.strokeStyle = 'rgba(125,231,255,0.55)'; ctx.lineWidth = 1.2
+    ctx.beginPath(); ctx.moveTo(-7, 0.2); ctx.quadraticCurveTo(-3.5, 2.8, 0, 0.4); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(7, 0.2); ctx.quadraticCurveTo(10.4, 2.8, 13.8, 0.2); ctx.stroke()
   } else {
-    // eye glow bloom
+    // dark socket wash, then bloom
+    ctx.fillStyle = 'rgba(56,34,50,0.20)'
+    ctx.beginPath(); ctx.ellipse(-3.4, -2.8, 7.4, 10.2, -0.30, 0, TAU); ctx.fill()
+    ctx.beginPath(); ctx.ellipse(10.2, -2.4, 7.6, 10.4, 0.20, 0, TAU); ctx.fill()
     ctx.save(); ctx.globalCompositeOperation = 'lighter'
-    glow(ctx, -2, -3, 10, C.eye, 0.18 * eyeGlow)
-    glow(ctx, 10, -2, 10, C.eye, 0.18 * eyeGlow)
+    glow(ctx, -3.2, -3.2, 13, C.eye, 0.22 * eyeGlow)
+    glow(ctx, 10, -2.8, 13, C.eye, 0.22 * eyeGlow)
     ctx.restore()
     const eye = (ex, ey, rx, ry, rot2) => {
       ctx.save(); ctx.translate(ex, ey); ctx.rotate(rot2); ctx.scale(1, blink)
       ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU)
-      ctx.fillStyle = '#160b18'; ctx.fill()
-      const pg = ctx.createRadialGradient(0, 0.5, 0, 0, 0.5, 4.5)
-      pg.addColorStop(0, C.eyeHot); pg.addColorStop(0.5, C.eye); pg.addColorStop(1, 'rgba(255,140,50,0)')
-      ctx.fillStyle = pg; ctx.beginPath(); ctx.ellipse(0.6, 1, 3.6, 4.2, 0, 0, TAU); ctx.fill()
-      ctx.fillStyle = '#2a1020'; ctx.beginPath(); ctx.ellipse(0.6, 1, 1.25, 1.7, 0, 0, TAU); ctx.fill()
-      // specular
-      ctx.fillStyle = 'rgba(255,255,240,0.85)'; ctx.beginPath(); ctx.arc(-0.8, -1.2, 0.8, 0, TAU); ctx.fill()
+      ctx.fillStyle = '#150a17'; ctx.fill()
+      // limbal ring
+      ctx.strokeStyle = 'rgba(124,220,255,0.28)'; ctx.lineWidth = 1.1; ctx.stroke()
+      const pg = ctx.createRadialGradient(0.2, 0.8, 0.2, 0.2, 0.8, ry * 0.95)
+      pg.addColorStop(0, C.eyeHot); pg.addColorStop(0.42, C.eye); pg.addColorStop(0.82, C.eyeDeep); pg.addColorStop(1, 'rgba(28,109,156,0)')
+      ctx.fillStyle = pg; ctx.beginPath(); ctx.ellipse(0.3, 0.9, rx * 0.74, ry * 0.78, 0, 0, TAU); ctx.fill()
+      ctx.fillStyle = '#241026'; ctx.beginPath(); ctx.ellipse(0.4, 1.1, 1.35, 2.0, 0, 0, TAU); ctx.fill()
+      // specular and lower glint
+      ctx.fillStyle = 'rgba(255,255,244,0.92)'; ctx.beginPath(); ctx.arc(-1.1, -1.6, 0.95, 0, TAU); ctx.fill()
+      ctx.fillStyle = 'rgba(160,235,255,0.55)'; ctx.beginPath(); ctx.arc(1.4, 2.8, 0.65, 0, TAU); ctx.fill()
       ctx.restore()
     }
-    eye(-3, -4.5, 4.2, 6.2, -0.28)
-    eye(9.5, -3.8, 4.4, 6.4, 0.18)
-    // tiny brow marks
-    ctx.strokeStyle = C.outline; ctx.lineWidth = 1.6; ctx.lineCap = 'round'
-    ctx.beginPath(); ctx.moveTo(-9, -12); ctx.quadraticCurveTo(-4, -13.5, 0, -11); ctx.stroke()
-    ctx.beginPath(); ctx.moveTo(6, -11.5); ctx.quadraticCurveTo(11, -13.5, 15, -10.5); ctx.stroke()
+    eye(-3.4, -3.4, 5.0, 7.1, -0.32)
+    eye(10, -3.0, 5.2, 7.3, 0.20)
+    // brow ridges
+    ctx.strokeStyle = C.outline; ctx.lineWidth = 2.0; ctx.lineCap = 'round'
+    ctx.beginPath(); ctx.moveTo(-10.5, -12.2); ctx.quadraticCurveTo(-5.2, -14.6, 0.4, -12.0); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(5.4, -12.4); ctx.quadraticCurveTo(11, -14.4, 16, -11); ctx.stroke()
+    ctx.strokeStyle = 'rgba(255,250,236,0.55)'; ctx.lineWidth = 1.1
+    ctx.beginPath(); ctx.moveTo(-9.6, -13.4); ctx.quadraticCurveTo(-5, -15.5, -0.4, -13.2); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(6, -13.5); ctx.quadraticCurveTo(10.8, -15.3, 15.2, -12.4); ctx.stroke()
   }
-  // chin seam
-  ctx.strokeStyle = 'rgba(90,64,68,0.6)'; ctx.lineWidth = 1.4
-  ctx.beginPath(); ctx.moveTo(-2, 12); ctx.quadraticCurveTo(3, 17, 3, 21); ctx.stroke()
   ctx.restore()
 }
 
@@ -503,13 +732,21 @@ export function drawHero(ctx, p, time, opts = {}) {
     }
   }
 
-  // Flash overlay when hurt
+  // Hurt flash: a warm rim glow that keeps Wren's silhouette readable.
   if (p.invuln > 0 && p.state === 'hurt') {
+    const a = clamp(p.invuln * 2.4, 0, 0.62)
+    ctx.save()
     ctx.globalCompositeOperation = 'lighter'
-    ctx.globalAlpha = clamp(p.invuln * 2.4, 0, 0.6)
-    ctx.fillStyle = '#ff6b7a'
-    ctx.beginPath(); ctx.ellipse(0, -56, 30, 56, 0, 0, TAU); ctx.fill()
-    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1
+    const flash = ctx.createRadialGradient(0, -54, 8, 0, -54, 58)
+    flash.addColorStop(0, 'rgba(255,110,128,0)')
+    flash.addColorStop(0.62, `rgba(255,105,124,${a * 0.08})`)
+    flash.addColorStop(0.86, `rgba(255,140,150,${a * 0.34})`)
+    flash.addColorStop(1, 'rgba(255,180,170,0)')
+    ctx.fillStyle = flash
+    ctx.beginPath(); ctx.ellipse(0, -54, 34, 60, 0, 0, TAU); ctx.fill()
+    ctx.strokeStyle = `rgba(255,168,170,${a * 0.7})`; ctx.lineWidth = 2.4
+    ctx.beginPath(); ctx.ellipse(0, -54, 29, 54, 0, -1.15, 1.0); ctx.stroke()
+    ctx.restore()
   }
   ctx.restore()
 }
