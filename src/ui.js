@@ -354,6 +354,28 @@ export function drawHUD(ctx, game, W, H, dpr, time) {
   ctx.fillText(String(Math.floor(S.soul)), orbX, orbY + 1)
   ctx.shadowBlur = 0
 
+  // dash stamina — drains through the ground cooldown and shows air-dash availability
+  if (S.abilities.dash) {
+    const barW = compact ? 96 : 118
+    const barH = compact ? 7 : 8
+    const barX = mStart
+    const barY = oy + (compact ? 0 : 2)
+    const cdMax = 0.52 / (game.relicBonuses ? ((game.relicBonuses().dash || 1)) : 1)
+    const cdReady = p.dashCD <= 0
+    const airReady = p.onGround || !p.airDashUsed
+    const stamina = cdReady ? (airReady ? 1 : 0) : clamp(1 - p.dashCD / cdMax, 0, 1)
+    ctx.fillStyle = 'rgba(8,6,16,0.82)'; roundRect(ctx, barX - 2, barY - 7, barW + 4, barH + 12, 6); ctx.fill()
+    ctx.strokeStyle = 'rgba(159,232,255,0.36)'; ctx.lineWidth = 1; roundRect(ctx, barX, barY - 5, barW, barH, 4); ctx.stroke()
+    const sg = ctx.createLinearGradient(barX, 0, barX + barW, 0)
+    sg.addColorStop(0, stamina >= 1 ? '#dffaff' : '#78bcd1')
+    sg.addColorStop(1, stamina >= 1 ? '#9fe8ff' : '#5c91a6')
+    ctx.fillStyle = sg; roundRect(ctx, barX, barY - 5, barW * stamina, barH, 4); ctx.fill()
+    ctx.fillStyle = stamina >= 1 ? '#dffaff' : '#9bbbc5'
+    ctx.font = `700 ${compact ? 7.5 : 8.5}px Cinzel, Georgia, serif`
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle'
+    ctx.fillText(stamina >= 1 ? 'DASH READY' : 'DASH', barX + 2, barY - 11)
+  }
+
   // masks row
   const mStart = orbX + orbR + (compact ? 16 : 22)
   const mY = oy + 20, mS = compact ? 1.12 : 1.32, mGap = compact ? 27 : 32
