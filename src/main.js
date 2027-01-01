@@ -2,13 +2,15 @@
 import { Input } from './input.js'
 import { AudioEngine } from './audio.js'
 import { Player, PW, PH, SOUL_COST } from './player.js'
-import { ROOMS, ROOM_ORDER, BIOMES, START_ROOM, createNewState, saveState, loadState, clearSave, progressOf, exitAt, biomeOf, RELIC_CATALOG, RELIC_BY_ID, MAX_RELIC_SLOTS, NPC_DEFS, SHOP_ITEMS, QUEST_DEFS } from './world.js'
+import { ROOMS, ROOM_ORDER, BIOMES, START_ROOM, createNewState, saveState, loadState, clearSave, progressOf, exitAt, biomeOf, RELIC_CATALOG, RELIC_BY_ID, MAX_RELIC_SLOTS, NPC_DEFS, SHOP_ITEMS, QUEST_DEFS, ENEMY_INFO } from './world.js'
 import { drawBackground, getRoomLayer, drawRoomLayer, clearLayerCache, drawGate, drawBreakable, drawLever, drawBenchDynamic, drawPickup, drawGeo, drawShots, drawAttacks, loadImage } from './render.js'
 import { drawWeather, drawWorldAtmosphere, drawParticles, drawPlayerAuras, drawHUD, drawOverlay, drawMap, statsHTML } from './ui.js'
 import { GROUND_Y } from './data/builders.js'
 import { drawHero, drawSlash } from './art/hero.js'
 import { createEnemy, updateEnemies, resolveEnemyContact, enemyRect, hurtEnemy, createBoss, updateBoss, hurtBoss, updateShots, updateAttacks, drawEnemyEntity, drawBossEntity } from './entities.js'
 import { clamp, lerp, rand, TAU, fmtTime, rgba, glow, roundRect } from './utils.js'
+
+const QUEST_REWARDS = { q_cartographer: 50, q_relics: 50, q_stations: 50, q_journal: 50 }
 
 function questProgressInfo(S, qd) {
   if (!qd || !S) return null
@@ -49,6 +51,7 @@ function questProgressInfo(S, qd) {
     default:
       out.progress = 0; out.goal = 1; out.done = false
   }
+  out.reward = QUEST_REWARDS[qd.id] || 0
   return out
 }
 
@@ -120,7 +123,7 @@ export class Game {
     this.titleT = 0; this.prompt = null; this.promptAction = null; this.dialogueOpen = false
     this.acc = 0; this.time = 0; this.lastT = performance.now(); this.hitstop = 0; this.slowmo = 0
     this.shakeT = 0; this.shakeMag = 0
-    this.exitLock = null; this.exitGrace = 0; this.regenT = 0
+    this.exitLock = null; this.exitGrace = 0; this.regenT = 0; this.deathEcho = null
     this.fade = { a: 0, t: 0, dur: 0.3, phase: 'none', cb: null }
     this.deathT = -1; this.deathFade = 0; this.damageFlash = 0; this.healFlash = 0; this.endingBloom = 0
     this.controlsReturn = 'title'; this.mapReturn = 'playing'; this.settingsReturn = 'title'
@@ -361,8 +364,15 @@ export class Game {
     this.levers = (room.levers || []).map(l => ({ ...l, active: !!S.flags[l.flag] }))
     this.benches = room.benches || []
     this.pickups = (room.pickups || []).filter(pk => !S.collected[pk.id])
+    this.deathEcho = (S.deathEcho && S.deathEcho.roomId === id) ? { ...S.deathEcho } : null
     this.loot = (room.loot || []).filter(l => !S.collected[l.id]).map(l => ({ ...l, baseY: l.y, vx: 0, vy: 0, settled: true, gravity: 0 }))
-    this.enemies = (room.enemies || []).map((d, i) => createEnemy(d, i, this.biome))
+    this.enemies = (room.enemies || []).map((d, i) => {
+      const e = createEnemy(d, i, this.biome)
+      if (!S.journalSeen) S.journalSeen = {}
+      const j = S.journalSeen[e.type] || (S.journalSeen[e.type] = { seen:0, defeated:0 })
+      j.seen = (j.seen || 0) + 1
+      return e
+    })
     this.boss = room.boss && !S.flags[room.boss.flag] ? createBoss(room.boss, room) : null
     this.shots = []; this.attacks = []; this.afterimages = []
     this.arenaActive = false; this.arenaL = 0; this.arenaR = room.w
@@ -888,6 +898,16 @@ export class Game {
   onPlayerDeath() {
     this.sfx('death'); this.state.deaths++; this.shake(12)
     this.deathT = 0; this.deathFade = 0
+    // leave a recoverable echo at the death location
+    const S = this.state
+    const lost = Math.floor((S.geo || 0) * 0.6)
+    if (lost > 0) {
+      S.deathEcho = { roomId: this.room.id, x: this.player.cx, y: this.player.feet - 18, amount: lost }
+      S.geo = Math.max(0, (S.geo || 0) - lost)
+    } else {
+      S.deathEcho = null
+    }
+    saveState(S)
     this.burst(this.player.cx, this.player.cy, { count: 26, kind: 'spark', colors: ['#ffd9a0', '#9fe8ff', '#ffffff', '#7de7ff'], speed: 420, size: 3, life: 0.9, gravity: 180 })
     this.burst(this.player.cx, this.player.cy, { count: 10, kind: 'feather', colors: ['#3aa7ad', '#1f5f72', '#8fded6'], speed: 300, life: 1.0, gravity: 220 })
   }
@@ -1008,7 +1028,9 @@ export class Game {
 
   onBossDefeated(b) {
     const S = this.state
-    S.flags[b.flag] = true; S.flags['boss_' + b.type] = true
+    S.flags[b.flag] = true
+    // only set the type-flag for the canonical boss of that type
+    if (b.flag === 'boss_' + b.type) S.flags['boss_' + b.type] = true
     this.arenaActive = false
     this.shots = []; this.attacks = []
     this.audio.setTrack(this.biome.music)
@@ -1030,6 +1052,13 @@ export class Game {
       this.slowmo = 1.2
       this.pendingEnding = 2.4
       this.audio.sfx('ending')
+    } else if (b.reward && b.reward.startsWith('relic:')) {
+      const rid = b.reward.slice(6)
+      if (this.grantRelic(rid)) { this.sfx('sigil'); }
+      else { S.geo += 120; this.toast('Secret boss defeated — +120 Geo', 'gold', '✦') }
+    } else if (b.reward === 'geo') {
+      S.geo += 150
+      this.toast('Challenge defeated — +150 Geo', 'gold', '✦')
     }
     this.saveAtCheckpoint(true)
   }
@@ -1062,6 +1091,12 @@ export class Game {
       if (cur.status !== (info.done ? 'complete' : 'active') || cur.progress !== info.progress) {
         cur.status = info.done ? 'complete' : 'active'
         cur.progress = info.progress
+        if (info.done && !cur.rewarded && info.reward > 0) {
+          cur.rewarded = true
+          S.geo += info.reward
+          this.toast(`Quest complete: ${info.name} — +${info.reward} Geo`, 'gold', '✦')
+          this.sfx('pickup')
+        }
       }
     }
   }
@@ -1105,6 +1140,19 @@ export class Game {
       }
     }
     if (p.state === 'dead' || this.dialogueOpen) return
+    // recover death echo
+    if (this.deathEcho) {
+      const de = this.deathEcho
+      if (Math.abs(p.cx - de.x) < 44 && Math.abs((p.cy - 4) - de.y) < 64) {
+        S.geo += (de.amount || 0)
+        this.toast(`Recovered ${de.amount || 0} Geo`, 'gold', '◈')
+        this.sfx('pickup')
+        this.burst(de.x, de.y, { count: 14, kind:'dot', colors:['#9fe8ff','#dffaff','#ffffff'], speed:180, size:3, life:.7 })
+        S.deathEcho = null
+        this.deathEcho = null
+        saveState(S)
+      }
+    }
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       const pk = this.pickups[i]
       const dx = p.cx - pk.x, dy = (p.cy - 4) - pk.y
@@ -1224,7 +1272,13 @@ export class Game {
       this.saveAtCheckpoint(false)
       // The world settles while Wren rests; creatures return to their posts.
       if (!this.room.boss) {
-        this.enemies = (this.room.enemies || []).map((d, i) => createEnemy(d, i, this.biome))
+        this.enemies = (this.room.enemies || []).map((d, i) => {
+          const e = createEnemy(d, i, this.biome)
+          if (!S.journalSeen) S.journalSeen = {}
+          const j = S.journalSeen[e.type] || (S.journalSeen[e.type] = { seen:0, defeated:0 })
+          j.seen = (j.seen || 0) + 1
+          return e
+        })
       }
       return
     }
@@ -1253,7 +1307,8 @@ export class Game {
       const prog = info ? `${info.progress}/${info.goal}` : ''
       S.quests[c.item.id] = { status: info && info.done ? 'complete' : 'active', progress: info ? info.progress : (S.quests[c.item.id]?.progress || 0) }
       const baseText = c.item.text || q?.desc || 'A new purpose waits along the road.'
-      const text = info ? (baseText + (info.done ? ' — Complete' : ` — ${prog}`)) : baseText
+      let text = baseText
+      if (info) text += info.done ? (info.reward > 0 ? ` — Complete (+${info.reward} Geo)` : ' — Complete') : ` — ${prog}`
       this.openLore({ title:q?.name || c.item.name || 'Quest', text })
       this.refreshProgress(); saveState(S)
       return
@@ -1415,14 +1470,20 @@ export class Game {
     eq.innerHTML = eqIds.length ? eqIds.map(id => { const r=RELIC_BY_ID[id]; if(!r) return ''; return `<div class="inv-item"><div><b>${r.name}</b><p>${r.desc}</p></div><button class="btn" data-uneq="${id}">Unequip</button></div>` }).join('') : `<div class="inv-empty">No relics equipped.</div>`
     const owned = Object.keys(S.inventoryRelics || {}).filter(id => RELIC_BY_ID[id])
     own.innerHTML = owned.length ? owned.map(id => { const r=RELIC_BY_ID[id]; const equipped = eqIds.includes(id); return `<div class="inv-item"><div><b>${r.name}</b><p>${r.desc}</p></div><button class="btn ${equipped?'btn-danger':''}" data-eq="${id}">${equipped?'Unequip':'Equip'}</button></div>` }).join('') : `<div class="inv-empty">Find relics in hidden places to gain bonuses.</div>`
-    // journal (real counts from seen enemies)
+    // journal (creature encyclopedia)
     const j = S.journalSeen || {}
     const types = Object.keys(j)
-    jr.innerHTML = types.length ? types.map(t => `<div class="inv-item"><div><b>${t}</b><p class="meta">Seen: ${j[t].seen||0} · Defeated: ${j[t].defeated||0}</p></div></div>`).join('') : `<div class="inv-empty">Defeat enemies to fill the journal.</div>`
+    jr.innerHTML = types.length ? types.map(t => {
+      const info = ENEMY_INFO[t] || { name:t, desc:'Unknown creature.', location:'Unknown', behavior:'Unknown', detail:'', detail2:'' }
+      const seen = j[t].seen || 0
+      const def = j[t].defeated || 0
+      const unlocked = def >= 3 ? (info.detail2 || '') : (def >= 1 ? (info.detail || '') : 'Defeat this creature to learn more.')
+      return `<div class="inv-item"><div><b>${info.name}</b><p>${info.desc}</p><p class="meta">Seen: ${seen} · Defeated: ${def} · Location: ${info.location}</p><p class="meta">Behavior: ${info.behavior}</p><p class="meta">${unlocked}</p></div></div>`
+    }).join('') : `<div class="inv-empty">Defeat enemies to fill the journal.</div>`
     // quests (real tracked objectives)
     const q = QUEST_DEFS.map(qd => {
       const info = questProgressInfo(S, qd)
-      const status = info ? (info.done ? 'Complete' : `In progress (${info.progress}/${info.goal})`) : 'In progress'
+      const status = info ? (info.done ? (info.reward > 0 ? `Complete (+${info.reward} Geo)` : 'Complete') : `In progress (${info.progress}/${info.goal})`) : 'In progress'
       return { name: qd.name, desc: qd.desc, status }
     })
     qs.innerHTML = q.map(x=>`<div class="inv-item"><div><b>${x.name}</b><p>${x.desc}</p><p class="meta">${x.status}</p></div></div>`).join('')
@@ -1604,7 +1665,7 @@ export class Game {
     this.refreshProgress()
     $('ending-text').textContent = 'The Echo of the Hollow Crown folds back into the dark like a tide withdrawing. Above, in the rain-washed city and the root-bound hollows, every lantern Wren lit still burns — small, stubborn, unbroken. The Sunken Crown is only a story now. Let it rest.'
     $('ending-stats').innerHTML = statsHTML(this) +
-      `<div><b>Rooms</b> ${this.progress.visited} / ${this.progress.totalRooms}</div><div><b>Echoes</b> ${this.progress.bosses} / 3</div>` +
+      `<div><b>Rooms</b> ${this.progress.visited} / ${this.progress.totalRooms}</div><div><b>Echoes</b> ${this.progress.bosses} / ${this.progress.totalBosses || 3}</div>` +
       `<div><b>Vessels</b> ${Math.round((S.soulMax - 100) / 25)} / 2</div>`
     $('ending-screen').classList.remove('hidden')
     this.audio.setTrack('title')
@@ -1783,6 +1844,15 @@ export class Game {
     for (const item of this.stations) drawPlacement(ctx, item, 'station', time, p, gfx, S.fastTravelUnlocked[item.id])
     for (const item of this.echoes) drawPlacement(ctx, item, 'echo', time, p, gfx, S.echo?.roomId === room.id && S.echo?.x === item.x)
     for (const pk of this.pickups) drawPickup(ctx, pk, time, Math.abs(p.cx - pk.x) < 120, gfx)
+    if (this.deathEcho) {
+      const de = this.deathEcho
+      const bob = Math.sin(time * 3) * 6
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'
+      glow(ctx, de.x, de.y + bob, 34, '#9fe8ff', 0.28); ctx.restore()
+      ctx.save(); ctx.translate(de.x, de.y + bob); ctx.rotate(Math.PI/4)
+      ctx.fillStyle = 'rgba(160,230,255,0.85)'; ctx.strokeStyle = '#e8fbff'; ctx.lineWidth = 2
+      ctx.beginPath(); ctx.rect(-9,-9,18,18); ctx.fill(); ctx.stroke(); ctx.restore()
+    }
     for (const g of this.loot) drawGeo(ctx, { x: g.x, y: g.y }, time, gfx)
 
     if (gfx.ambient !== 'off') drawWorldAtmosphere(ctx, this, time, gfx); mark('props')

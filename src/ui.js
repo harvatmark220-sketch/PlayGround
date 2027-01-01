@@ -1,6 +1,6 @@
 // Hollowmere — atmosphere, particles, HUD, map and screen overlays.
 import { TAU, clamp, lerp, ease, easeOut, rgba, glow, roundRect, ellipse, fmtTime } from './utils.js'
-import { ROOMS, ROOM_ORDER, BIOMES } from './world.js'
+import { ROOMS, ROOM_ORDER, BIOMES, saveState } from './world.js'
 import { HEAL_TIME, SOUL_COST } from './player.js'
 
 function mod(a, n) { return ((a % n) + n) % n }
@@ -541,9 +541,63 @@ export function drawOverlay(ctx, game, W, H, time) {
 }
 
 // ── Map screen ───────────────────────────────────────────────────────────────
+// ── Map interaction helpers ─────────────────────────────────────────────────
+function mapCellAtPoint(W, H, wx, wy) {
+  const cols = 18, rows = 2
+  const padX = 34, padY = 34
+  const cellW = (W - padX * 2) / cols
+  const cellH = Math.min((H - padY * 2) / (rows + 0.35), cellW * 0.62)
+  const gapX = cellW * 0.16, gapY = cellH * 0.14
+  const ox = (W - (cols * cellW)) / 2 + cellW / 2
+  const oy = (H - (rows * cellH + cellH * 0.42)) / 2 + cellH * 0.5
+  for (const id of ROOM_ORDER) {
+    const map = ROOMS[id].map
+    const col = map.x, row = map.y === 3 ? 1.42 : 0
+    const x = ox + col * cellW + gapX / 2, y = oy + row * cellH + gapY / 2
+    if (wx >= x && wx <= x + (cellW - gapX) && wy >= y && wy <= y + (cellH - gapY)) return id
+  }
+  return null
+}
+
+function bindMapCanvas(canvas, game) {
+  if (canvas.__mapBound) return
+  canvas.__mapBound = true
+  const S = game.state
+  const view = (game.__mapView = game.__mapView || { ox: 0, oy: 0, scale: 1 })
+  let drag = null
+  const scheduleRedraw = () => requestAnimationFrame(() => drawMap(canvas, game))
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault()
+    view.scale = clamp(view.scale * Math.exp(-e.deltaY * 0.001), 0.6, 1.8)
+    scheduleRedraw()
+  }, { passive: false })
+  canvas.addEventListener('mousedown', e => { drag = { x: e.clientX, y: e.clientY, ox: view.ox, oy: view.oy } })
+  canvas.addEventListener('mousemove', e => {
+    if (!drag) return
+    view.ox = drag.ox + (e.clientX - drag.x)
+    view.oy = drag.oy + (e.clientY - drag.y)
+    scheduleRedraw()
+  })
+  canvas.addEventListener('mouseup', () => { drag = null })
+  canvas.addEventListener('click', e => {
+    if (drag) return
+    const rect = canvas.getBoundingClientRect()
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top
+    const wx = (mx - view.ox) / view.scale
+    const wy = (my - view.oy) / view.scale
+    const id = mapCellAtPoint(rect.width, rect.height, wx, wy)
+    if (id && !S.mapCustom[id]) {
+      S.mapCustom[id] = ROOMS[id].name
+      try { saveState(S) } catch {}
+      scheduleRedraw()
+    }
+  })
+}
+
 export function drawMap(canvas, game) {
   const S = game.state
   if (!S) return
+  bindMapCanvas(canvas, game)
   const dpr = Math.min(2, window.devicePixelRatio || 1)
   const cssW = canvas.clientWidth || 900, cssH = canvas.clientHeight || 470
   if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
@@ -575,6 +629,12 @@ export function drawMap(canvas, game) {
   // subtle lattice
   ctx.strokeStyle = 'rgba(240,195,115,0.05)'; ctx.lineWidth = 1
   for (let i = 0; i <= cols; i++) { ctx.beginPath(); ctx.moveTo(ox - cellW / 2 + i * cellW, padY * 0.5); ctx.lineTo(ox - cellW / 2 + i * cellW, H - padY * 0.5); ctx.stroke() }
+
+  // map view state (zoom/pan)
+  const view = (game.__mapView = game.__mapView || { ox: 0, oy: 0, scale: 1 })
+  ctx.save()
+  ctx.translate(-view.ox, -view.oy)
+  ctx.scale(view.scale, view.scale)
 
   // connections first
   ctx.lineCap = 'round'
@@ -615,6 +675,12 @@ export function drawMap(canvas, game) {
         ctx.fillStyle = 'rgba(200,185,220,0.3)'; ctx.font = `700 ${Math.max(9, cellW * 0.24)}px Cinzel, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
         ctx.fillText('?', r.x + r.w / 2, r.y + r.h / 2 + 1)
       }
+      if (S.mapCustom && S.mapCustom[id]) {
+        ctx.fillStyle = 'rgba(255,220,120,0.95)'
+        ctx.font = `700 ${Math.max(8, cellW * 0.2)}px serif`
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+        ctx.fillText('★', r.x + r.w / 2, r.y + r.h / 2)
+      }
       continue
     }
     const isCur = id === S.roomId
@@ -646,6 +712,30 @@ export function drawMap(canvas, game) {
       ctx.fillStyle = 'rgba(255,205,130,0.85)'
       ctx.beginPath(); ctx.arc(r.x + Math.max(6, cellW * 0.14), r.y + r.h / 2, Math.max(2, cellW * 0.06), 0, TAU); ctx.fill()
     }
+    // shop marker
+    if ((room.shops || []).length) {
+      ctx.fillStyle = 'rgba(255,215,130,0.95)'
+      ctx.font = `700 ${Math.max(8, cellW * 0.2)}px serif`
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+      ctx.fillText('$', r.x + r.w - Math.max(6, cellW * 0.14), r.y + r.h - Math.max(4, cellW * 0.08))
+    }
+    // station marker
+    if ((room.stations || []).length) {
+      ctx.save()
+      ctx.translate(r.x + Math.max(6, cellW * 0.14), r.y + r.h / 2)
+      ctx.rotate(Math.PI / 4)
+      ctx.strokeStyle = 'rgba(140,230,255,0.9)'
+      ctx.lineWidth = Math.max(1.2, cellW * 0.05)
+      ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(0, -4); ctx.lineTo(4, 0); ctx.lineTo(0, 4); ctx.closePath(); ctx.stroke()
+      ctx.restore()
+    }
+    // custom marker
+    if (S.mapCustom && S.mapCustom[id]) {
+      ctx.fillStyle = 'rgba(255,220,120,0.95)'
+      ctx.font = `700 ${Math.max(8, cellW * 0.2)}px serif`
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+      ctx.fillText('★', r.x + r.w / 2, r.y + r.h / 2)
+    }
     // player pulse
     if (isCur) {
       const p = game.player
@@ -657,6 +747,7 @@ export function drawMap(canvas, game) {
     }
     ctx.restore()
   }
+  ctx.restore()
 
   // compass
   ctx.save()
