@@ -12,6 +12,8 @@ export const kingdom = {
     ],
     hazards: [PIT(640, 280, 'acid')],
     benches: [BENCH('gilded', 235, 'Gilded Vestibule')],
+    stations: [{ id:'kingdom_station', x:980, y:GROUND_Y, name:'Gilded Waystation' }],
+    echoes: [{ id:'echo_k1', x:520, y:GROUND_Y, amount:25 }],
     pickups: [
       PICK('lore_k1', 'lore', 340, 598, { title: 'Gilded Approach', text: 'The palace was built to be seen from below, so that every visitor would know exactly how small they were. The guards still enforce this.' }),
     ],

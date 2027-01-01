@@ -49,6 +49,9 @@ export const crystal = {
     breakables: [BREAK(0, 240, 36, 'break_cr2', 'crystal', 130)],
     gates: [GATE(2206, 'shortcut_city', 34, 152, 222)],
     benches: [BENCH('mirror', 210, 'Mirror Lake Landing')],
+    npcs: [{ id:'mote', x:760, y:GROUND_Y, name:'Mote', text:'The lake keeps every reflection twice. Be sure it does not keep your first step.' }],
+    stations: [{ id:'crystal_station', x:980, y:GROUND_Y, name:'Prism Waystation' }],
+    echoes: [{ id:'echo_cr2', x:1320, y:GROUND_Y, amount:25 }],
     pickups: [
       PICK('vessel_cr2', 'vessel', 1290, 318, { name: 'Vessel Shard', text: 'A shard of still water that remembers the sky.' }),
       PICK('lore_cr2', 'lore', 330, 598, { title: 'Mirror Lake', text: 'Do not trust the lake. It shows you where you have been, never where you are going.' }),

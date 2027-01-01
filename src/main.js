@@ -304,6 +304,11 @@ export class Game {
     this.player.placeAt(entry.x, entry.feet, entry.facing ?? 1)
     this.player.restT = 0; this.player.state = 'idle'
 
+    this.npcs = room.npcs || []
+    this.shops = room.shops || []
+    this.quests = room.quests || []
+    this.stations = room.stations || []
+    this.echoes = room.echoes || []
     this.movers = (room.movers || []).map(m => ({ ...m, x: m.baseX, y: m.baseY, dx: 0, dy: 0, t: m.phase || 0 }))
     this.gates = (room.gates || []).map(g => ({ ...g, open: !!S.flags[g.flag], anim: S.flags[g.flag] ? 0 : 1 }))
     this.breaks = (room.breakables || []).map(b => ({ ...b, broken: !!S.flags[b.flag] }))
@@ -764,6 +769,39 @@ export class Game {
   onAttackStart(p) {
     this.sfx(p.attackDown ? 'slash2' : p.attackCombo === 2 ? 'slash3' : p.attackCombo === 1 ? 'slash2' : 'slash')
   }
+  spawnSpiritBlast(x, y, dir) {
+    this.spawnShot({
+      x, y, vx: dir * 520, vy: 0, radius: 11, damage: 1,
+      life: 1.25, kind: 'spirit', owner: 'player', dir,
+    })
+    this.burst(x - dir * 8, y, { count: 8, kind: 'spark', colors: ['#9fe8ff', '#dffaff', '#ffffff'], speed: 180, spread: 0.55, size: 2.6, life: 0.38 })
+  }
+  onWallJump() {
+    const p = this.player
+    this.sfx('djump')
+    this.burst(p.cx, p.cy, { count: 8, kind: 'feather', colors: ['#cfefff', '#8ad3ff', '#ffffff'], speed: 150, life: 0.45, gravity: 100 })
+  }
+  onSlamStart() {
+    const p = this.player
+    this.sfx('dash')
+    this.burst(p.cx, p.feet - 8, { count: 10, kind: 'ring', color: '#9fe8ff', size: 32, life: 0.28, width: 3 })
+  }
+  onSlamLand(x, feet) {
+    this.sfx('land')
+    this.shake(9)
+    this.burst(x, feet, { count: 18, kind: 'dust', color: 'rgba(210,195,170,0.8)', speed: 220, spread: 1.8, size: 6, life: 0.55, gravity: -20 })
+    this.burst(x, feet - 4, { count: 1, kind: 'ring', color: '#ffd27a', size: 110, life: 0.42, width: 5 })
+    for (const b of this.breaks || []) {
+      if (b.broken) continue
+      if (Math.abs(x - (b.x + b.w / 2)) < b.w / 2 + 70 && Math.abs(feet - (b.y + b.h / 2)) < b.h / 2 + 90) {
+        b.broken = true
+        this.state.flags[b.flag] = true
+        this.buildSolids()
+        this.sfx('lever')
+        this.burst(b.x + b.w / 2, b.y + b.h / 2, { count: 20, kind: 'spark', colors: ['#d7c29a', '#fff2cf', '#9fe8ff'], speed: 260, size: 3, life: 0.75 })
+      }
+    }
+  }
   spawnFocusParticle(x, y) {
     const p = this.player
     const dx = p.cx - x, dy = (p.cy - 6) - y, d = Math.hypot(dx, dy) || 1
@@ -1017,10 +1055,17 @@ export class Game {
       this.openLore(pk)
     } else if (pk.kind === 'relic') {
       S.relics[pk.id] = pk.name || 'Relic'
-      // Grant a functional equip relic (mapped deterministically) so the inventory system is real
-      const grantIds = ['swift_anklet','keen_edge','soul_catcher','quick_focus','long_dash','stone_heart']
-      const grant = grantIds[Object.keys(S.relics).length % grantIds.length]
-      this.grantRelic(grant)
+      const relicByPickup = {
+        relic_bell: 'wayfarer_bell',
+        relic_niche: 'niche_candle',
+        relic_bellcity: 'crownfall_bell',
+        relic_moss: 'moss_idol',
+        relic_prism: 'prism_heart',
+        relic_crown: 'crown_fragment',
+        relic_reliquary: 'reliquary_star',
+      }
+      const grant = relicByPickup[pk.id]
+      if (grant) this.grantRelic(grant)
       this.sfx('relic')
       this.toast(`Relic found — ${pk.name || 'Ancient Relic'}`, 'gold', '✦')
       this.burst(pk.x, pk.y, { count: 28, kind: 'dot', colors: ['#ffe4a8', '#fff6da', '#ffd27a', '#ffffff'], speed: 280, size: 4, life: 0.9 })
@@ -1074,6 +1119,21 @@ export class Game {
         }
       }
     }
+    if (!choice) {
+      const generic = [
+        ['npc', this.npcs, 'Talk to'], ['shop', this.shops, 'Browse'],
+        ['quest', this.quests, 'Ask about'], ['station', this.stations, 'Bind'], ['echo', this.echoes, 'Remember'],
+      ]
+      for (const [type, list, verb] of generic) {
+        for (const item of list) {
+          if (Math.abs(p.cx - item.x) < 82 && Math.abs(p.feet - (item.y || GROUND_Y)) < 58) {
+            choice = { type, item, label: `${verb} ${item.name || item.title || (type === 'station' ? 'Waystation' : 'Echo')}` }
+            break
+          }
+        }
+        if (choice) break
+      }
+    }
     this.prompt = choice ? choice.label : null
     this.promptAction = choice
     if (touchUI) touchUI.classList.toggle('tinteract-highlight', !!choice)
@@ -1103,6 +1163,58 @@ export class Game {
       this.sfx('denied')
       this.toast(l.requiresText || 'The mechanism will not answer.', 'danger', '✕')
       this.shake(2)
+      return
+    }
+    if (c.type === 'npc') {
+      const n = c.item, def = NPC_DEFS[n.id] || { name:n.name || 'Traveller', title:n.title || 'Wanderer' }
+      S.npcTalked[n.id] = true
+      if (n.quest) S.quests[n.quest] = { status:'active', progress: S.quests[n.quest]?.progress || 0 }
+      this.openLore({ title:`${def.name} — ${def.title}`, text:n.text || 'The stranger has no words left for the road ahead.' })
+      this.refreshProgress(); saveState(S)
+      return
+    }
+    if (c.type === 'shop') {
+      const stock = (c.item.items && c.item.items.length) ? c.item.items : SHOP_ITEMS
+      const bought = stock.filter(i => S.shopBought[i.id])
+      const lines = stock.map(i => {
+        const status = S.shopBought[i.id] ? ' [sold]' : ` — ${i.cost} Geo${S.geo >= i.cost ? '' : ' (need more)'} `
+        return `${i.name}${status}: ${i.desc}`
+      })
+      this.openLore({ title:c.item.name || 'Roadside Goods', text:(lines.join('\n') || 'The wares are sold out.') + (bought.length ? '\n\nSome wares are already in your keeping.' : '') })
+      return
+    }
+    if (c.type === 'quest') {
+      const q = QUEST_DEFS.find(qd => qd.id === c.item.id)
+      S.quests[c.item.id] = { status:'active', progress:S.quests[c.item.id]?.progress || 0 }
+      this.openLore({ title:q?.name || c.item.name || 'Quest', text:c.item.text || q?.desc || 'A new purpose waits along the road.' })
+      this.refreshProgress(); saveState(S)
+      return
+    }
+    if (c.type === 'station') {
+      if (S.fastTravelUnlocked[c.item.id]) {
+        this.toast(`${c.item.name || 'Waystation'} is already bound`, 'ability', '⌖')
+        return
+      }
+      S.fastTravelUnlocked[c.item.id] = true
+      S.flags[c.item.id] = true
+      this.sfx('sigil'); this.shake(5)
+      this.toast(`${c.item.name || 'Waystation'} bound — fast travel unlocked`, 'ability', '⌖')
+      this.burst(c.item.x, c.item.y - 40, { count:20, kind:'spark', colors:['#9fe8ff','#dffaff','#ffffff'], speed:220, size:3, life:.7 })
+      this.refreshProgress(); saveState(S)
+      return
+    }
+    if (c.type === 'echo') {
+      if (S.echo && S.echo.roomId === this.room.id && S.echo.x === c.item.x) {
+        this.toast('This echo is already remembered', 'ability', '◈')
+        return
+      }
+      const amount = c.item.amount || 25
+      S.echo = { roomId:this.room.id, x:c.item.x, feet:c.item.y, amount }
+      S.soul = Math.min(S.soulMax, S.soul + amount)
+      this.sfx('sigil')
+      this.toast(`Echo remembered — +${amount} soul`, 'ability', '◈')
+      this.burst(c.item.x, c.item.y - 30, { count:16, kind:'dot', colors:['#a9ecff','#dffaff','#ffffff'], speed:180, size:3, life:.75 })
+      saveState(S)
       return
     }
     l.active = true
@@ -1516,6 +1628,11 @@ export class Game {
       drawBenchDynamic(ctx, b, near, time, gfx)
     }
     for (const l of this.levers) drawLever(ctx, l, l.active, !!(l.requires && !S.flags[l.requires]), time, gfx)
+    for (const item of this.npcs) drawPlacement(ctx, item, 'npc', time, p, gfx)
+    for (const item of this.shops) drawPlacement(ctx, item, 'shop', time, p, gfx)
+    for (const item of this.quests) drawPlacement(ctx, item, 'quest', time, p, gfx)
+    for (const item of this.stations) drawPlacement(ctx, item, 'station', time, p, gfx, S.fastTravelUnlocked[item.id])
+    for (const item of this.echoes) drawPlacement(ctx, item, 'echo', time, p, gfx, S.echo?.roomId === room.id && S.echo?.x === item.x)
     for (const pk of this.pickups) drawPickup(ctx, pk, time, Math.abs(p.cx - pk.x) < 120, gfx)
     for (const g of this.loot) drawGeo(ctx, { x: g.x, y: g.y }, time, gfx)
 
@@ -1564,6 +1681,44 @@ export class Game {
 }
 
 // ── World prop helpers (module scope) ────────────────────────────────────────
+function drawPlacement(ctx, item, kind, time, player, gfx, active = false) {
+  const x = item.x, y = item.y || GROUND_Y
+  const near = Math.abs(player.cx - x) < 82 && Math.abs(player.feet - y) < 58
+  const pulse = 0.5 + 0.5 * Math.sin(time * 3 + x * 0.02)
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.globalAlpha = active ? 0.72 : 1
+
+  const colors = kind === 'shop' ? ['#ffd27a', '#9e5b25']
+    : kind === 'quest' ? ['#ffe69a', '#b08735']
+    : kind === 'station' ? ['#a9ecff', '#3e91aa']
+    : kind === 'echo' ? ['#d7cfff', '#7772b4']
+    : ['#cfe9ff', '#6d91a8']
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'
+  glow(ctx, 0, -38, near ? 44 + pulse * 8 : 26, colors[0], near ? 0.22 : 0.09)
+  ctx.restore()
+
+  if (kind === 'npc' || kind === 'shop') {
+    ctx.fillStyle = '#10131a'; ctx.strokeStyle = colors[0]; ctx.lineWidth = 2
+    ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(-12, -48); ctx.quadraticCurveTo(0, -64, 12, -48); ctx.lineTo(16, 0); ctx.closePath(); ctx.fill(); ctx.stroke()
+    ctx.beginPath(); ctx.arc(0, -52, 10, 0, TAU); ctx.fillStyle = '#c9d6dc'; ctx.fill(); ctx.stroke()
+    if (kind === 'shop') { ctx.fillStyle = '#8e5d31'; ctx.fillRect(-22, -35, 44, 8); ctx.strokeStyle = '#e4b36b'; ctx.strokeRect(-22, -35, 44, 8) }
+  } else if (kind === 'quest') {
+    ctx.strokeStyle = colors[0]; ctx.lineWidth = 3
+    ctx.beginPath(); ctx.moveTo(0, -58); ctx.lineTo(0, -12); ctx.stroke()
+    ctx.fillStyle = colors[0]; ctx.beginPath(); ctx.moveTo(0, -58); ctx.lineTo(22, -46); ctx.lineTo(0, -34); ctx.closePath(); ctx.fill()
+  } else if (kind === 'station') {
+    ctx.fillStyle = '#101821'; ctx.strokeStyle = colors[0]; ctx.lineWidth = 2
+    ctx.beginPath(); ctx.moveTo(-18, 0); ctx.lineTo(-12, -42); ctx.lineTo(0, -56); ctx.lineTo(12, -42); ctx.lineTo(18, 0); ctx.closePath(); ctx.fill(); ctx.stroke()
+    ctx.save(); ctx.translate(0, -40); ctx.rotate(time * (active ? 0.45 : 0.18)); ctx.strokeStyle = colors[0]; ctx.lineWidth = 2
+    ctx.beginPath(); ctx.rect(-9, -9, 18, 18); ctx.stroke(); ctx.restore()
+  } else {
+    ctx.fillStyle = colors[1]; ctx.strokeStyle = colors[0]; ctx.lineWidth = 2
+    ctx.beginPath(); ctx.moveTo(0, -62); ctx.bezierCurveTo(24, -48, 18, -14, 0, 0); ctx.bezierCurveTo(-18, -14, -24, -48, 0, -62); ctx.fill(); ctx.stroke()
+  }
+  ctx.restore()
+}
+
 function drawHazards(ctx, hazards, bio, time) {
   for (const h of hazards) {
     if (h.type === 'spike' || h.dir) {
