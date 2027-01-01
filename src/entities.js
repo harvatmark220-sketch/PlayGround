@@ -276,6 +276,7 @@ export function hurtEnemy(game, e, dmg, dir, attackId, hitX, hitY) {
   e.lastAttackId = attackId
   e.hp -= dmg
   e.hitFlash = 0.2
+  game.addDamageText?.(hitX, hitY - 10, dmg, e.big ? 'boss' : 'enemy')
   const pal = palOf(e.tint)
   game.hitstop = Math.max(game.hitstop, 0.04)
   game.shake(e.big ? 5 : 3)
@@ -313,6 +314,7 @@ export function hurtBoss(game, b, dmg, dir, attackId, hitX, hitY) {
   b.lastAttackId = attackId
   b.hp = Math.max(0, b.hp - dmg)
   b.hitFlash = 0.18
+  game.addDamageText?.(hitX, hitY - 14, dmg, 'boss')
   game.hitstop = Math.max(game.hitstop, 0.055)
   game.shake(6)
   game.sfx('bossHit')

@@ -4,7 +4,7 @@ import { AudioEngine } from './audio.js'
 import { Player, PW, PH, SOUL_COST } from './player.js'
 import { ROOMS, ROOM_ORDER, BIOMES, START_ROOM, createNewState, saveState, loadState, clearSave, progressOf, exitAt, biomeOf, RELIC_CATALOG, RELIC_BY_ID, MAX_RELIC_SLOTS, NPC_DEFS, SHOP_ITEMS, QUEST_DEFS, ENEMY_INFO, ABILITY_INFO } from './world.js'
 import { drawBackground, getRoomLayer, drawRoomLayer, clearLayerCache, drawGate, drawBreakable, drawLever, drawBenchDynamic, drawPickup, drawGeo, drawShots, drawAttacks, loadImage } from './render.js'
-import { drawWeather, drawWorldAtmosphere, drawParticles, drawPlayerAuras, drawHUD, drawOverlay, drawMap, statsHTML } from './ui.js'
+import { drawWeather, drawWorldAtmosphere, drawParticles, drawPlayerAuras, drawDamageTexts, drawHUD, drawOverlay, drawMap, statsHTML } from './ui.js'
 import { GROUND_Y } from './data/builders.js'
 import { drawHero, drawSlash } from './art/hero.js'
 import { createEnemy, updateEnemies, resolveEnemyContact, enemyRect, hurtEnemy, createBoss, updateBoss, hurtBoss, updateShots, updateAttacks, drawEnemyEntity, drawBossEntity } from './entities.js'
@@ -114,6 +114,7 @@ export class Game {
     this.room = null
     this.biome = BIOMES.crossroads
     this.enemies = []; this.shots = []; this.attacks = []; this.particles = []; this.afterimages = []
+    this.damageTexts = []
     this.loot = []; this.pickups = []; this.movers = []; this.gates = []; this.breaks = []; this.levers = []; this.benches = [];
     this.npcs = []; this.shops = []; this.quests = []; this.stations = []; this.echoes = []
     this.solids = []; this.arenaWalls = []; this.fogBands = []
@@ -761,6 +762,11 @@ export class Game {
   }
 
   // ── Particles, afterimages, bursts ─────────────────────────────────────────
+  addDamageText(x, y, amount, kind = 'enemy') {
+    this.damageTexts.push({ x, y, amount: Math.max(1, Math.round(amount)), kind, life: 0.72, max: 0.72, vx: rand(-10, 10), vy: -58 })
+    if (this.damageTexts.length > 24) this.damageTexts.shift()
+  }
+
   addParticle(p) {
     const cap = this.particleCap()
     if (this.particles.length > cap) return
@@ -787,6 +793,14 @@ export class Game {
   }
 
   updateParticles(dt) {
+    for (let i = this.damageTexts.length - 1; i >= 0; i--) {
+      const d = this.damageTexts[i]
+      d.life -= dt
+      d.x += d.vx * dt
+      d.y += d.vy * dt
+      d.vy += 22 * dt
+      if (d.life <= 0) this.damageTexts.splice(i, 1)
+    }
     const arr = this.particles
     for (let i = arr.length - 1; i >= 0; i--) {
       const p = arr[i]
@@ -1816,8 +1830,9 @@ export class Game {
     const set = (dir, on) => {
       if (active[dir] === on) return
       active[dir] = on
-      if (on) input.pressVirtual(dir, 'joy')
-      else input.releaseVirtual(dir, 'joy')
+      const action = dir === 'up' ? 'jump' : dir
+      if (on) input.pressVirtual(action, 'joy')
+      else input.releaseVirtual(action, 'joy')
     }
     const reset = () => {
       knob.style.transform = 'translate(0px,0px)'
@@ -2097,6 +2112,7 @@ export class Game {
     }
     drawShots(ctx, this.shots, time, gfx)
     drawParticles(ctx, this.particles, gfx)
+    drawDamageTexts(ctx, this)
     if (gfx.bgfx !== 'off') drawWeather(ctx, v, bio, time, 'front', gfx); mark('actors')
 
     // Post-lighting / bloom pass (screen space in world transform handled inside)

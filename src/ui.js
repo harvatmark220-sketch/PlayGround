@@ -395,6 +395,23 @@ export function drawHUD(ctx, game, W, H, dpr, time) {
     ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.fillText(label, ax + bw / 2, ay + 1)
     ax += bw + 6
   }
+  // ── Objective & checkpoint ─────────────────────────────────────────────
+  if (game.mode === 'playing') {
+    const questText = game.progress?.name ? `Quest  ·  ${game.progress.name}` : 'Lantern  ·  Seek the Hollowmere'
+    const cp = S.checkpoint
+    const cpText = cp?.name ? `Lantern  ·  ${cp.name}` : 'Lantern  ·  No checkpoint bound'
+    const label = game.progress?.percent >= 100 ? cpText : questText
+    ctx.save()
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle'
+    ctx.font = `700 ${compact ? 9 : 10}px Cinzel, Georgia, serif`
+    const tx = W - pad - 8, ty = compact ? 78 : 22
+    const tw = ctx.measureText(label).width
+    ctx.fillStyle = 'rgba(8,6,16,0.72)'; roundRect(ctx, tx - tw - 20, ty - 12, tw + 20, 24, 12); ctx.fill()
+    ctx.strokeStyle = 'rgba(240,195,115,0.42)'; ctx.lineWidth = 1; ctx.stroke()
+    ctx.fillStyle = '#ecd49f'; ctx.fillText(label, tx - 9, ty + 1)
+    ctx.restore()
+  }
+
   ctx.shadowBlur = 0
   ctx.textAlign = 'left'
 
@@ -452,6 +469,10 @@ export function drawHUD(ctx, game, W, H, dpr, time) {
     else if (boss.phase === 2) { hg.addColorStop(0, '#ffb35c'); hg.addColorStop(0.5, '#ff7a6c'); hg.addColorStop(1, '#ffd27a') }
     else { hg.addColorStop(0, '#f0a45c'); hg.addColorStop(0.5, '#ffd27a'); hg.addColorStop(1, '#fff0be') }
     ctx.fillStyle = hg; roundRect(ctx, bx + 1, by + 1, Math.max(0, (bw - 2) * frac), 8, 4); ctx.fill()
+    const vulnerable = !['intro', 'phase_shift', 'teleport_out', 'dying', 'dead', 'dormant'].includes(boss.state) && !(boss.type === 'warden' && boss.state === 'beam')
+    ctx.font = `700 ${compact ? 9 : 10}px Cinzel, Georgia, serif`
+    ctx.fillStyle = vulnerable ? '#ffd27a' : '#aeb5ca'
+    ctx.fillText(vulnerable ? 'VULNERABLE' : 'GUARD', W / 2, by + 24)
     // phase markers
     if (boss.type === 'hollow') {
       for (const m of [0.66, 0.33]) {
@@ -482,6 +503,24 @@ export function drawHUD(ctx, game, W, H, dpr, time) {
     }
     ctx.fillStyle = '#f7eedb'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = `600 ${compact ? 14 : 17}px Cinzel, Georgia, serif`
     ctx.fillText(label, tx, py + 1)
+    ctx.restore()
+  }
+  ctx.restore()
+}
+
+export function drawDamageTexts(ctx, game) {
+  if (!game.damageTexts?.length) return
+  ctx.save()
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+  ctx.font = '800 18px Cinzel, Georgia, serif'
+  for (const d of game.damageTexts) {
+    const a = clamp(d.life / d.max, 0, 1)
+    ctx.save(); ctx.globalAlpha = Math.min(1, a * 1.8)
+    ctx.strokeStyle = 'rgba(18,10,24,0.9)'; ctx.lineWidth = 4
+    ctx.strokeText(String(d.amount), d.x, d.y)
+    ctx.fillStyle = d.kind === 'boss' ? '#ffd27a' : '#fff4d6'
+    ctx.shadowColor = d.kind === 'boss' ? '#b85a32' : '#7fd8ff'; ctx.shadowBlur = 8
+    ctx.fillText(String(d.amount), d.x, d.y)
     ctx.restore()
   }
   ctx.restore()
