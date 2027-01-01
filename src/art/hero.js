@@ -649,8 +649,9 @@ export function drawHero(ctx, p, time, opts = {}) {
     drawNail(ctx, 9, -88 + bob, Math.atan2(66, -36), 80, 0, 1)
   }
 
-  // Cloak behind everything
+  // Cloak behind everything, with the ember scarf streaming back over it
   drawCloak(ctx, p, time, pose)
+  drawScarf(ctx, time, pose, p)
 
   // Legs & torso
   drawLegs(ctx, pose)
