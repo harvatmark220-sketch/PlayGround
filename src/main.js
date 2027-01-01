@@ -765,8 +765,8 @@ export class Game {
   onPlayerDeath() {
     this.sfx('death'); this.state.deaths++; this.shake(12)
     this.deathT = 0; this.deathFade = 0
-    this.burst(this.player.cx, this.player.cy, { count: 26, kind: 'spark', colors: ['#ffd9a0', '#ff7d88', '#ffffff', '#9fe8ff'], speed: 420, size: 3, life: 0.9, gravity: 180 })
-    this.burst(this.player.cx, this.player.cy, { count: 10, kind: 'feather', colors: ['#c3304a', '#8e1e36', '#ef6260'], speed: 300, life: 1.0, gravity: 220 })
+    this.burst(this.player.cx, this.player.cy, { count: 26, kind: 'spark', colors: ['#ffd9a0', '#9fe8ff', '#ffffff', '#7de7ff'], speed: 420, size: 3, life: 0.9, gravity: 180 })
+    this.burst(this.player.cx, this.player.cy, { count: 10, kind: 'feather', colors: ['#3aa7ad', '#1f5f72', '#8fded6'], speed: 300, life: 1.0, gravity: 220 })
   }
   onRestFinished() {
     this.burst(this.player.cx, this.player.cy, { count: 14, kind: 'dot', colors: ['#ffe9b0', '#fff6da', '#ffcf7a'], speed: 150, size: 3, life: 0.7, gravity: -60 })
