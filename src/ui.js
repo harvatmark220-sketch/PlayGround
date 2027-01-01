@@ -7,15 +7,24 @@ function mod(a, n) { return ((a % n) + n) % n }
 function h1(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) }
 
 // ── Ambient weather (stateless, parallaxed, deterministic) ───────────────────
-export function drawWeather(ctx, view, biome, time, layer) {
+export function drawWeather(ctx, view, biome, time, layer, gfx = null) {
+  const q = (gfx?.bgfx || 'medium')
+  const tier = q === 'high' ? 1 : q === 'medium' ? 0.65 : q === 'low' ? 0.35 : 0
+  if (tier <= 0) return
+  const ambientTier = gfx?.ambient || 'medium'
+  const aMul = ambientTier === 'high' ? 1 : ambientTier === 'medium' ? 0.8 : ambientTier === 'low' ? 0.55 : 0
+  if (aMul <= 0 && q !== 'high') return
+  const countMul = tier
+  const alphaMul = Math.max(0.35, aMul)
   const { camX, camY, viewW, viewH } = view
   const kind = biome.particle
   const cols = biome.particleColors || ['#ffffff']
   if (layer === 'front' && kind !== 'rain' && kind !== 'firefly') return
   if (layer === 'back' && kind === 'rain') return
   ctx.save()
+  ctx.globalAlpha *= alphaMul
   if (kind === 'dust') {
-    const n = layer === 'front' ? 26 : 44
+    const n = Math.floor((layer === 'front' ? 26 : 44) * countMul)
     for (let i = 0; i < n; i++) {
       const depth = 0.35 + h1(i * 3.1) * 0.85
       const spd = (8 + h1(i * 7.7) * 16) * depth
@@ -27,7 +36,7 @@ export function drawWeather(ctx, view, biome, time, layer) {
       ctx.fillStyle = rgba(cols[i % cols.length], a); ctx.beginPath(); ctx.arc(x, y, sz, 0, TAU); ctx.fill()
     }
   } else if (kind === 'firefly') {
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < Math.floor(26 * countMul); i++) {
       const depth = 0.45 + h1(i * 2.9) * 0.8
       const bx = h1(i * 4.3) * 1600, by = 140 + h1(i * 6.1) * 480
       const x = camX + mod(bx - camX * 0.55 + Math.sin(time * 0.35 + i * 2.1) * 70, viewW + 200) - 100
@@ -41,7 +50,7 @@ export function drawWeather(ctx, view, biome, time, layer) {
       ctx.fillStyle = rgba('#fbffe0', 0.85 * blink); ctx.beginPath(); ctx.arc(x, y, 1.8 + depth, 0, TAU); ctx.fill()
     }
   } else if (kind === 'motes') {
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < Math.floor(40 * countMul); i++) {
       const depth = 0.4 + h1(i * 2.3) * 0.8
       const x = camX + mod(h1(i * 3.7) * (viewW + 80) - time * (6 + depth * 10), viewW + 80) - 40
       const y = camY + mod(h1(i * 5.1) * (viewH + 80) + Math.sin(time * 0.5 + i) * 24 + time * 6 * depth, viewH + 80) - 40
@@ -53,7 +62,7 @@ export function drawWeather(ctx, view, biome, time, layer) {
       ctx.beginPath(); ctx.moveTo(0, -sz * 1.8); ctx.lineTo(sz, 0); ctx.lineTo(0, sz * 1.8); ctx.lineTo(-sz, 0); ctx.closePath(); ctx.fill(); ctx.restore()
     }
   } else if (kind === 'rain') {
-    const n = 88
+    const n = Math.floor(88 * countMul)
     ctx.lineCap = 'round'
     for (let i = 0; i < n; i++) {
       const depth = 0.4 + h1(i * 2.7) * 0.8
@@ -67,7 +76,7 @@ export function drawWeather(ctx, view, biome, time, layer) {
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + slant * len, y + len); ctx.stroke()
     }
     // splash ripples on the ground line
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < Math.floor(16 * countMul); i++) {
       const cyc = (time * (0.9 + h1(i * 3.3) * 0.8) + h1(i * 7.1)) % 1
       const x = camX + mod(h1(i * 5.3) * viewW + i * 37, viewW)
       const y = 640 + h1(i * 2.1) * 8
@@ -75,7 +84,7 @@ export function drawWeather(ctx, view, biome, time, layer) {
       ctx.beginPath(); ctx.ellipse(x, y, 3 + cyc * 14, 1 + cyc * 3, 0, 0, TAU); ctx.stroke()
     }
   } else if (kind === 'embers') {
-    for (let i = 0; i < 44; i++) {
+    for (let i = 0; i < Math.floor(44 * countMul); i++) {
       const depth = 0.35 + h1(i * 2.3) * 0.85
       const x = camX + mod(h1(i * 3.7) * (viewW + 100) + Math.sin(time * 0.9 + i * 2.2) * 34, viewW + 100) - 50
       const y = camY + viewH + 30 - mod(h1(i * 5.1) * (viewH + 80) + time * (26 + depth * 46), viewH + 80)
@@ -85,7 +94,7 @@ export function drawWeather(ctx, view, biome, time, layer) {
       ctx.fillStyle = rgba('#fff0c4', 0.5 + 0.4 * fl); ctx.beginPath(); ctx.arc(x, y, 1.1 + depth * 1.3, 0, TAU); ctx.fill()
     }
   } else if (kind === 'wisps') {
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < Math.floor(30 * countMul); i++) {
       const depth = 0.4 + h1(i * 2.3) * 0.85
       const x = camX + mod(h1(i * 3.3) * (viewW + 160) + Math.sin(time * 0.3 + i * 1.1) * 60, viewW + 160) - 80
       const y = camY + mod(h1(i * 6.7) * (viewH + 120) + time * (10 + depth * 16) + Math.cos(time * 0.4 + i) * 30, viewH + 120) - 60
@@ -102,13 +111,19 @@ export function drawWeather(ctx, view, biome, time, layer) {
 }
 
 // ── Room glows & fog (world space, dynamic) ──────────────────────────────────
-export function drawWorldAtmosphere(ctx, game, time) {
+export function drawWorldAtmosphere(ctx, game, time, gfx = null) {
+  const fogQ = gfx?.fog || 'medium'
+  const ambQ = gfx?.ambient || 'medium'
+  const lightQ = gfx?.lighting || 'high'
+  if (fogQ === 'off' && ambQ === 'off' && lightQ === 'low') return
   const { room, biome } = game
   if (!room) return
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
   // lanterns
-  for (const d of room.decals) {
+  const lightMul = lightQ === 'high' ? 1 : lightQ === 'medium' ? 0.7 : 0.35
+  const ambMul = ambQ === 'high' ? 1 : ambQ === 'medium' ? 0.7 : ambQ === 'low' ? 0.4 : 0
+  if (ambMul > 0) for (const d of room.decals) {
     if (d.type !== 'lantern') continue
     const col = d.color || (biome.id === 'forest' ? '#ffe08a' : biome.id === 'crystal' ? '#ffc0ff' : '#ffb75e')
     const flick = 0.82 + 0.18 * Math.sin(time * 5.3 + d.x * 0.13) + 0.06 * Math.sin(time * 11.7 + d.y)
@@ -118,6 +133,7 @@ export function drawWorldAtmosphere(ctx, game, time) {
   }
   // crystal & shrine ambience
   for (const d of room.decals) {
+    if (ambMul <= 0) break;
     if (d.type === 'crystal') {
       const cy = d.y <= 2 ? 60 : d.y - 46
       glow(ctx, d.x, cy, 90 * (d.s || 1), biome.id === 'abyss' ? '#8fd0ff' : '#ffa6f8', 0.18 + 0.06 * Math.sin(time * 1.6 + d.x))
@@ -134,8 +150,10 @@ export function drawWorldAtmosphere(ctx, game, time) {
   ctx.restore()
 
   // drifting mist bands
+  if (fogQ !== 'off') {
   ctx.save()
-  for (let i = 0; i < 3; i++) {
+  const bands = fogQ === 'low' ? 1 : fogQ === 'medium' ? 2 : 3
+  for (let i = 0; i < bands; i++) {
     const y = (i === 0 ? 210 : i === 1 ? 470 : 628) + Math.sin(time * 0.17 + i * 2.1) * 14
     const h = i === 2 ? 92 : 120
     const g = ctx.createLinearGradient(0, y - h / 2, 0, y + h / 2)
@@ -151,6 +169,7 @@ export function drawWorldAtmosphere(ctx, game, time) {
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(band.x, band.y, band.rx, 0, TAU); ctx.fill(); ctx.restore()
   }
   ctx.restore()
+  }
 }
 
 // ── Particles (world space) ──────────────────────────────────────────────────

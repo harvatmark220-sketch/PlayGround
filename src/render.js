@@ -32,25 +32,75 @@ const PF = {
 }
 
 // ── Background ───────────────────────────────────────────────────────────────
-export function drawBackground(ctx, view, biome, room, time) {
+export function drawBackground(ctx, view, biome, room, time, gfx = null) {
   const { camX, camY, viewW, viewH } = view
   ctx.fillStyle = '#05040c'
   ctx.fillRect(camX - 4, camY - 4, viewW + 8, viewH + 8)
 
+  const bgfx = gfx?.bgfx || 'medium'
+  const bgTier = bgfx === 'high' ? 3 : bgfx === 'medium' ? 2 : bgfx === 'low' ? 1 : 0
+  const texTier = (gfx?.textures === 'low') ? 1 : (gfx?.textures === 'medium') ? 2 : 3
+  const lightTier = (gfx?.lighting === 'low') ? 1 : (gfx?.lighting === 'medium') ? 2 : 3
+
   const img = getImage(biome.image)
   if (img && img.complete && img.naturalWidth) {
+    // Far parallax layer (blurred depth pass)
+    if (bgTier >= 2) {
+      const s0 = Math.max(viewW * 1.12 / img.naturalWidth, viewH * 1.12 / img.naturalHeight)
+      const bw0 = img.naturalWidth * s0, bh0 = img.naturalHeight * s0
+      const span = room.w > viewW ? clamp((camX + viewW * 0.5) / room.w, 0, 1) : 0.5
+      const f0 = 0.5 + (0.5 - span) * 0.12
+      const dx0 = camX + (viewW - bw0) * f0
+      const dy0 = camY + (viewH - bh0) * 0.5 + 10
+      ctx.save()
+      ctx.globalAlpha = 0.55
+      ctx.filter = `blur(${bgTier >= 3 ? 2.5 : 1.5}px) saturate(0.9) brightness(0.75)`
+      ctx.drawImage(img, dx0, dy0, bw0, bh0)
+      ctx.filter = 'none'
+      ctx.restore()
+    }
+
+    // Main painted layer
     const s = Math.max(viewW * 1.06 / img.naturalWidth, viewH * 1.06 / img.naturalHeight)
     const bw = img.naturalWidth * s, bh = img.naturalHeight * s
     const span = room.w > viewW ? clamp((camX + viewW * 0.5) / room.w, 0, 1) : 0.5
     // parallax: image drifts slower than the camera
-    const f = 0.5 + (0.5 - span) * 0.26
+    const f = 0.5 + (0.5 - span) * (0.18 + bgTier * 0.04)
     const dx = camX + (viewW - bw) * f
     const dy = camY + (viewH - bh) * 0.5
+    ctx.save()
+    if (texTier <= 1) ctx.filter = 'saturate(0.85) contrast(0.96)'
     ctx.drawImage(img, dx, dy, bw, bh)
+    ctx.filter = 'none'
+    ctx.restore()
+
+    // Near silhouette parallax strip (adds depth)
+    if (bgTier >= 1) {
+      const nearY = camY + viewH * 0.64
+      const nearH = viewH * 0.46
+      ctx.save()
+      ctx.globalAlpha = 0.18 + bgTier * 0.04
+      const drift = -camX * (0.06 + bgTier * 0.02)
+      ctx.translate(drift, 0)
+      ctx.fillStyle = 'rgba(0,0,0,0.75)'
+      for (let i = -1; i < Math.ceil(room.w / 260) + 2; i++) {
+        const bx = i * 260 + (i % 2) * 40
+        const bhh = 60 + (i * 37 % 90)
+        ctx.beginPath()
+        ctx.moveTo(bx - 60, camY + viewH + 40)
+        ctx.lineTo(bx + 20, nearY + nearH - bhh)
+        ctx.lineTo(bx + 90, nearY + nearH - bhh * 0.55)
+        ctx.lineTo(bx + 170, nearY + nearH - bhh * 0.9)
+        ctx.lineTo(bx + 260, nearY + nearH - bhh * 0.35)
+        ctx.lineTo(bx + 340, camY + viewH + 40)
+        ctx.closePath()
+        ctx.fill()
+      }
+      ctx.restore()
+    }
   }
 
   // Biome grading
-  const cam = view
   ctx.save()
   ctx.fillStyle = biome.tint
   ctx.fillRect(camX - 2, camY - 2, viewW + 4, viewH + 4)
@@ -64,17 +114,18 @@ export function drawBackground(ctx, view, biome, room, time) {
   ctx.globalCompositeOperation = 'lighter'
   const sx = camX + sun.x * viewW + Math.sin(time * 0.07) * 8
   const sy = camY + viewH * 0.44 + sun.y * viewH * 0.4
-  glow(ctx, sx, sy, Math.max(viewW, viewH) * 0.62 * sun.radius, biome.id === 'abyss' ? '#7fa8ff' : '#ffcf8a', 0.22, 1, 0.72)
+  glow(ctx, sx, sy, Math.max(viewW, viewH) * 0.62 * sun.radius * (0.7 + lightTier * 0.15), biome.id === 'abyss' ? '#7fa8ff' : '#ffcf8a', 0.16 + lightTier * 0.03, 1, 0.72)
 
   // God rays slanting in from above
   const rayCol = biome.id === 'abyss' ? '#96c4ff' : biome.id === 'crystal' ? '#f0b8ff' : biome.id === 'forest' ? '#e4ffa8' : '#ffe0a8'
-  for (let i = 0; i < 5; i++) {
+  const rayCount = bgTier === 0 ? 0 : bgTier === 1 ? 3 : bgTier === 2 ? 5 : 7
+  for (let i = 0; i < rayCount; i++) {
     const base = h1(i * 7.3 + 2) * room.w
-    const rx = camX + viewW * (0.15 + i * 0.19) + (base - room.w * 0.5 - camX) * 0.06
-    const wTop = viewW * (0.03 + h1(i + 8) * 0.045)
+    const rx = camX + viewW * (0.12 + i * (0.76 / Math.max(1, rayCount - 1))) + (base - room.w * 0.5 - camX) * 0.06
+    const wTop = viewW * (0.025 + h1(i + 8) * 0.04)
     const wBot = wTop * (2.1 + h1(i + 3))
     const sway = Math.sin(time * 0.13 + i * 1.7) * 0.16
-    const a = 0.05 + 0.04 * Math.sin(time * 0.21 + i * 2.3) + (h1(i + 12) > 0.5 ? 0.03 : 0)
+    const a = (0.035 + 0.03 * Math.sin(time * 0.21 + i * 2.3) + (h1(i + 12) > 0.5 ? 0.02 : 0)) * (0.6 + lightTier * 0.2)
     const topX = rx + sway * 80, botX = rx + 130 + sway * 200
     const rg = ctx.createLinearGradient(0, camY, 0, camY + viewH * 0.95)
     rg.addColorStop(0, rgba(rayCol, a * 1.5)); rg.addColorStop(0.6, rgba(rayCol, a * 0.5)); rg.addColorStop(1, rgba(rayCol, 0))
@@ -84,6 +135,17 @@ export function drawBackground(ctx, view, biome, room, time) {
     ctx.fill()
   }
   ctx.restore()
+
+  // Distant foreground mist/particles banding (cheap depth)
+  if (bgTier >= 2) {
+    ctx.save()
+    ctx.globalAlpha = 0.08 + bgTier * 0.02
+    const fg = ctx.createLinearGradient(0, camY + viewH * 0.7, 0, camY + viewH)
+    fg.addColorStop(0, 'rgba(0,0,0,0)'); fg.addColorStop(1, rgba(biome.sky1 || '#000', 0.55))
+    ctx.fillStyle = fg
+    ctx.fillRect(camX - 2, camY + viewH * 0.65, viewW + 4, viewH * 0.4)
+    ctx.restore()
+  }
 }
 
 // ── Mid-ground set dressing (drawn into the cached room layer) ───────────────

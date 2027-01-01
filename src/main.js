@@ -11,6 +11,49 @@ import { clamp, lerp, rand, TAU, fmtTime, rgba, glow, roundRect } from './utils.
 
 const $ = id => document.getElementById(id)
 const STEP = 1 / 60
+const GFX_KEY = 'hollowmere.gfx.v1'
+
+const GFX_PRESETS = {
+  low:    { preset:'low',    resolution:60,  vsync:'30',  shadows:'off',    lighting:'low',    particles:'low',    textures:'low',    bgfx:'off',    aa:false, ambient:'off',    anims:'low',    bloom:0,  fog:'off',    fps:false },
+  medium: { preset:'medium', resolution:75,  vsync:'on',  shadows:'low',    lighting:'medium', particles:'medium', textures:'medium', bgfx:'low',    aa:true,  ambient:'low',    anims:'medium', bloom:25, fog:'low',    fps:false },
+  high:   { preset:'high',   resolution:100, vsync:'on',  shadows:'medium', lighting:'high',   particles:'high',   textures:'high',   bgfx:'medium', aa:true,  ambient:'medium', anims:'high',   bloom:45, fog:'medium', fps:false },
+  ultra:  { preset:'ultra',  resolution:100, vsync:'off', shadows:'high',   lighting:'high',   particles:'high',   textures:'high',   bgfx:'high',   aa:true,  ambient:'high',   anims:'high',   bloom:70, fog:'high',   fps:false },
+}
+
+function normalizeGfx(raw) {
+  const d = { ...GFX_PRESETS.high }
+  if (!raw || typeof raw !== 'object') return d
+  const num = (v, min, max, fb) => Number.isFinite(+v) ? clamp(+v, min, max) : fb
+  const pick = (v, arr, fb) => arr.includes(v) ? v : fb
+  d.preset = pick(raw.preset, ['low','medium','high','ultra','custom'], d.preset)
+  d.resolution = num(raw.resolution, 50, 100, d.resolution)
+  d.vsync = pick(raw.vsync, ['on','off','30'], d.vsync)
+  d.shadows = pick(raw.shadows, ['off','low','medium','high'], d.shadows)
+  d.lighting = pick(raw.lighting, ['low','medium','high'], d.lighting)
+  d.particles = pick(raw.particles, ['low','medium','high'], d.particles)
+  d.textures = pick(raw.textures, ['low','medium','high'], d.textures)
+  d.bgfx = pick(raw.bgfx, ['off','low','medium','high'], d.bgfx)
+  d.aa = !!raw.aa
+  d.ambient = pick(raw.ambient, ['off','low','medium','high'], d.ambient)
+  d.anims = pick(raw.anims, ['low','medium','high'], d.anims)
+  d.bloom = num(raw.bloom, 0, 100, d.bloom)
+  d.fog = pick(raw.fog, ['off','low','medium','high'], d.fog)
+  d.fps = !!raw.fps
+  return d
+}
+function loadGfx() {
+  try { return normalizeGfx(JSON.parse(localStorage.getItem(GFX_KEY) || 'null')) } catch { return { ...GFX_PRESETS.high } }
+}
+function saveGfx(gfx) { try { localStorage.setItem(GFX_KEY, JSON.stringify(normalizeGfx(gfx))) } catch {} }
+function gfxTier(v) { return v === 'high' ? 3 : v === 'medium' ? 2 : v === 'low' ? 1 : 0 }
+function detectPreset(gfx) {
+  for (const name of ['low','medium','high','ultra']) {
+    const p = GFX_PRESETS[name]
+    const keys = ['resolution','vsync','shadows','lighting','particles','textures','bgfx','aa','ambient','anims','bloom','fog']
+    if (keys.every(k => p[k] === gfx[k])) return name
+  }
+  return 'custom'
+}
 
 export class Game {
   constructor() {
@@ -36,9 +79,11 @@ export class Game {
     this.exitLock = null; this.exitGrace = 0
     this.fade = { a: 0, t: 0, dur: 0.3, phase: 'none', cb: null }
     this.deathT = -1; this.deathFade = 0; this.damageFlash = 0; this.healFlash = 0; this.endingBloom = 0
-    this.controlsReturn = 'title'; this.mapReturn = 'playing'
+    this.controlsReturn = 'title'; this.mapReturn = 'playing'; this.settingsReturn = 'title'
     this.toastCount = 0; this.lastPickupSfx = 0; this.pendingEnding = -1; this.endingT = 0
     this.debug = false
+    this.gfx = loadGfx()
+    this.fps = { frames: 0, acc: 0, value: 60, lastFrame: 0, ema: 16.7 }
 
     // Touch / responsive detection
     const params = new URLSearchParams(location.search)
@@ -59,6 +104,7 @@ export class Game {
 
     this.wireUI()
     this.showTitle()
+    this.applyGraphicsSettings(this.gfx, { keepPreset: true })
     this.frame = this.frame.bind(this)
     requestAnimationFrame(this.frame)
   }
@@ -70,13 +116,16 @@ export class Game {
     if (pending) { this.audio.pendingTrack = null; this.audio.setTrack(pending) }
   }
 
-  // ── Layout ─────────────────────────────────────────────────────────────────
+  // ── Layout / graphics settings ─────────────────────────────────────────────
   resize() {
     const v = this.view
     const cssW = Math.max(320, window.innerWidth), cssH = Math.max(240, window.innerHeight)
-    const dpr = Math.min(2, window.devicePixelRatio || 1)
-    v.w = cssW; v.h = cssH; v.dpr = dpr
+    const baseDpr = Math.min(2, window.devicePixelRatio || 1)
+    const resScale = (this.gfx?.resolution ?? 100) / 100
+    const dpr = clamp(baseDpr * resScale, 0.5, 2)
+    v.w = cssW; v.h = cssH; v.dpr = dpr; v.resScale = resScale
     this.canvas.width = Math.round(cssW * dpr); this.canvas.height = Math.round(cssH * dpr)
+    this.canvas.style.width = cssW + 'px'; this.canvas.style.height = cssH + 'px'
     const aspect = cssW / cssH
     let viewH = 720
     if (aspect < 1.12) viewH = Math.min(1340, 720 * Math.pow(1.12 / aspect, 0.95))
@@ -84,12 +133,41 @@ export class Game {
     v.scale = cssH / viewH
     v.viewW = cssW / v.scale
     v.camY = (720 - viewH) / 2
-    const ls = clamp(dpr * v.scale, 0.8, 1.6)
+    const tex = gfxTier(this.gfx?.textures || 'high')
+    const texBoost = tex >= 3 ? 1 : tex === 2 ? 0.88 : 0.72
+    const ls = clamp(dpr * v.scale * texBoost, 0.55, 1.8)
     if (Math.abs(ls - this.layerScale) > 0.02) { this.layerScale = ls; clearLayerCache() }
     if (this.room && this.mode !== 'title') {
       v.camX = this.clampCamX(v.camX)
     }
     if (this.mode === 'map' && this.state) drawMap(this.mapCanvas, this)
+  }
+
+  applyGraphicsSettings(next = {}, opts = {}) {
+    this.gfx = normalizeGfx({ ...this.gfx, ...next })
+    if (!opts.keepPreset) this.gfx.preset = detectPreset(this.gfx)
+    saveGfx(this.gfx)
+    this.resize()
+    const fps = $('fps-counter')
+    if (fps) fps.classList.toggle('hidden', !this.gfx.fps)
+    document.body.classList.toggle('aa-off', !this.gfx.aa)
+    // trim particles to new cap
+    const cap = this.particleCap()
+    if (this.particles.length > cap) this.particles.length = cap
+    this.syncSettingsUI()
+  }
+
+  particleCap() {
+    const p = this.gfx?.particles || 'high'
+    if (p === 'low') return 120
+    if (p === 'medium') return 260
+    return 520
+  }
+  particleMul() {
+    const p = this.gfx?.particles || 'high'
+    if (p === 'low') return 0.35
+    if (p === 'medium') return 0.7
+    return 1
   }
 
   clampCamX(x) {
@@ -128,13 +206,14 @@ export class Game {
     this.dialogueOpen = false
     document.body.classList.remove('in-game')
     $('title-screen').classList.remove('hidden')
-    for (const id of ['pause-screen', 'map-screen', 'lore-screen', 'controls-screen', 'ending-screen']) $(id).classList.add('hidden')
+    for (const id of ['pause-screen', 'map-screen', 'lore-screen', 'controls-screen', 'settings-screen', 'ending-screen']) $(id).classList.add('hidden')
     $('btn-pause').classList.add('hidden'); $('btn-map').classList.add('hidden')
     $('touch-ui').classList.remove('active')
     const save = loadState()
     $('btn-continue').classList.toggle('hidden', !save)
     if (save) $('btn-continue').textContent = `Continue Journey`
     this.refreshSoundButtons()
+    this.syncSettingsUI()
     // Idle preview of Dustfall Gate behind the title
     this.state = createNewState()
     this.loadRoom(START_ROOM, { x: 300, feet: 640, facing: 1 }, { silent: true, title: true, keepParticles: true })
@@ -167,7 +246,7 @@ export class Game {
     document.body.classList.add('in-game')
     if (this.touch) document.body.classList.add('touch')
     $('title-screen').classList.add('hidden')
-    for (const id of ['pause-screen', 'map-screen', 'lore-screen', 'controls-screen', 'ending-screen']) $(id).classList.add('hidden')
+    for (const id of ['pause-screen', 'map-screen', 'lore-screen', 'controls-screen', 'settings-screen', 'ending-screen']) $(id).classList.add('hidden')
     $('btn-pause').classList.remove('hidden'); $('btn-map').classList.remove('hidden')
     $('touch-ui').classList.toggle('active', this.touch)
     const S = this.state
@@ -231,20 +310,49 @@ export class Game {
 
   // ── Main loop ──────────────────────────────────────────────────────────────
   frame(now) {
-    const raw = Math.min(0.05, Math.max(0, (now - this.lastT) / 1000))
+    const rawDt = Math.min(0.05, Math.max(0, (now - this.lastT) / 1000))
     this.lastT = now
+
+    // Frame cap / VSync simulation
+    const vs = this.gfx?.vsync || 'on'
+    const minFrame = vs === '30' ? 1000 / 30 : vs === 'on' ? 1000 / 60 : 0
+    if (minFrame > 0) {
+      if (now - this.fps.lastFrame < minFrame - 0.5) { requestAnimationFrame(this.frame); return }
+      this.fps.lastFrame = now
+    } else {
+      this.fps.lastFrame = now
+    }
+
+    // FPS counter
+    this.fps.frames++
+    this.fps.acc += rawDt
+    this.fps.ema = this.fps.ema * 0.92 + rawDt * 1000 * 0.08
+    if (this.fps.acc >= 0.35) {
+      this.fps.value = Math.round(this.fps.frames / this.fps.acc)
+      this.fps.frames = 0; this.fps.acc = 0
+      if (this.gfx?.fps) {
+        const el = $('fps-counter')
+        if (el) {
+          const ms = this.fps.ema.toFixed(1)
+          el.textContent = `${this.fps.value} FPS\n${ms} ms  ·  ${this.gfx.preset.toUpperCase()}`
+          el.classList.toggle('bad', this.fps.value < 30)
+          el.classList.toggle('warn', this.fps.value >= 30 && this.fps.value < 50)
+        }
+      }
+    }
+
     this.input.beginFrame()
     if (this.mode === 'playing' && !this.dialogueOpen) {
       if (this.input.pressed('pause')) { this.openPause() }
       else if (this.input.pressed('map')) { this.openMap('playing') }
       else {
-        this.acc += raw
+        this.acc += rawDt
         let steps = 0
         while (this.acc >= STEP && steps < 4) { this.step(STEP); this.acc -= STEP; steps++ }
         if (steps === 4) this.acc = 0
       }
     } else if (this.mode === 'title') {
-      this.acc += raw
+      this.acc += rawDt
       let steps = 0
       while (this.acc >= STEP && steps < 3) { this.titleStep(STEP); this.acc -= STEP; steps++ }
     }
@@ -416,14 +524,19 @@ export class Game {
 
   updateFog() {
     const v = this.view
-    if (!this.fogBands || this.fogBands.length !== 4) {
-      this.fogBands = [
-        { yf: 0.34, rx: 420, ry: 90, spd: 16, off: 0 },
-        { yf: 0.62, rx: 520, ry: 80, spd: -11, off: 600 },
-        { yf: 0.86, rx: 460, ry: 70, spd: 22, off: 1200 },
-        { yf: 1.02, rx: 600, ry: 100, spd: -8, off: 300 },
-      ]
-    }
+    const fog = this.gfx?.fog || 'medium'
+    const count = fog === 'off' ? 0 : fog === 'low' ? 2 : fog === 'medium' ? 4 : 6
+    if (!this.fogBands) this.fogBands = []
+    const presets = [
+      { yf: 0.34, rx: 420, ry: 90, spd: 16, off: 0 },
+      { yf: 0.62, rx: 520, ry: 80, spd: -11, off: 600 },
+      { yf: 0.86, rx: 460, ry: 70, spd: 22, off: 1200 },
+      { yf: 1.02, rx: 600, ry: 100, spd: -8, off: 300 },
+      { yf: 0.48, rx: 360, ry: 70, spd: 9, off: 900 },
+      { yf: 0.74, rx: 560, ry: 95, spd: -14, off: 1500 },
+    ]
+    while (this.fogBands.length < count) this.fogBands.push({ ...presets[this.fogBands.length % presets.length] })
+    if (this.fogBands.length > count) this.fogBands.length = count
     for (const b of this.fogBands) {
       const span = v.viewW + b.rx * 2
       const pos = (((this.time * b.spd + b.off) % span) + span) % span
@@ -432,16 +545,130 @@ export class Game {
     }
   }
 
+  drawEntityShadows(ctx, gfx) {
+    const q = gfxTier(gfx.shadows)
+    if (q <= 0) return
+    const alpha = q === 1 ? 0.16 : q === 2 ? 0.24 : 0.32
+    const blurMul = q === 1 ? 0.7 : q === 2 ? 1 : 1.3
+    const drawShadow = (x, y, rx, ry, a = 1) => {
+      ctx.save()
+      ctx.globalAlpha = alpha * a
+      ctx.fillStyle = 'rgba(0,0,0,1)'
+      ctx.beginPath()
+      ctx.ellipse(x, y, rx * blurMul, ry * blurMul, 0, 0, TAU)
+      ctx.fill()
+      // soft inner
+      ctx.globalAlpha = alpha * a * 0.55
+      ctx.beginPath(); ctx.ellipse(x, y, rx * 0.55 * blurMul, ry * 0.55 * blurMul, 0, 0, TAU); ctx.fill()
+      ctx.restore()
+    }
+    const p = this.player
+    if (p && p.state !== 'dead') drawShadow(p.cx, p.y + p.h + 2, 28, 7, 1)
+    for (const e of this.enemies) {
+      if (e.dead) continue
+      const r = e.type === 'flyer' ? 22 : e.big ? 42 : 30
+      const y = e.type === 'flyer' ? Math.min(700, e.y + 54) : e.y + 2
+      drawShadow(e.x, y, r, e.type === 'flyer' ? 5 : 7, e.type === 'flyer' ? 0.55 : 1)
+    }
+    if (this.boss && !this.boss.dead) {
+      const b = this.boss
+      const by = b.type === 'warden' ? Math.min(700, b.y + 130) : (b.groundY || b.y) + 2
+      const rx = b.type === 'matriarch' ? 96 : b.type === 'hollow' ? 56 : 64
+      drawShadow(b.x, by, rx, b.type === 'warden' ? 10 : 12, b.type === 'warden' ? 0.55 : 1)
+    }
+  }
+
+  drawLightingPass(ctx, v, room, bio, time, gfx) {
+    const q = gfxTier(gfx.lighting)
+    const bloom = (gfx.bloom ?? 45) / 100
+    if (q <= 0 && bloom <= 0) return
+    const x = v.camX - 20, y = v.camY - 20, w = v.viewW + 40, h = v.viewH + 40
+    // Soft darkness/vignette grading by lighting quality
+    if (q >= 2) {
+      ctx.save()
+      ctx.globalCompositeOperation = 'multiply'
+      const vg = ctx.createRadialGradient(v.camX + v.viewW * 0.5, v.camY + v.viewH * 0.45, Math.min(v.viewW, v.viewH) * 0.25, v.camX + v.viewW * 0.5, v.camY + v.viewH * 0.52, Math.max(v.viewW, v.viewH) * 0.78)
+      vg.addColorStop(0, 'rgba(255,255,255,1)')
+      vg.addColorStop(1, q === 2 ? 'rgba(90,88,120,0.82)' : 'rgba(58,56,92,0.72)')
+      ctx.fillStyle = vg
+      ctx.fillRect(x, y, w, h)
+      ctx.restore()
+    }
+    // Local light glows (actual lights) - makes lighting quality meaningful
+    const lightScale = q === 1 ? 0.5 : q === 2 ? 0.85 : 1.2
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    const addLight = (lx, ly, r, color, a) => {
+      if (a <= 0 || r <= 0) return
+      const g = ctx.createRadialGradient(lx, ly, 0, lx, ly, r)
+      g.addColorStop(0, rgba(color, a))
+      g.addColorStop(0.35, rgba(color, a * 0.35))
+      g.addColorStop(1, rgba(color, 0))
+      ctx.fillStyle = g
+      ctx.fillRect(lx - r, ly - r, r * 2, r * 2)
+    }
+    // biome ambient fill
+    const amb = gfxTier(gfx.ambient)
+    if (amb > 0) addLight(v.camX + v.viewW * 0.5, v.camY + v.viewH * 0.3, Math.max(v.viewW, v.viewH) * 0.45, bio.accent2 || '#ffd8a0', 0.025 * amb * lightScale)
+    // lanterns/props
+    for (const d of (room.decals || [])) {
+      if (d.type === 'lantern') {
+        const flick = 0.82 + 0.18 * Math.sin(time * 5.3 + d.x * 0.13)
+        addLight(d.x, d.y + 8, (110 + (q * 20)) * lightScale, d.color || '#ffbf66', 0.10 * flick * lightScale)
+      } else if (d.type === 'crystal') {
+        addLight(d.x, (d.y <= 2 ? 60 : d.y - 50), 95 * lightScale, bio.id === 'abyss' ? '#8fd0ff' : '#ffa6f8', 0.08 * lightScale)
+      } else if (d.type === 'shrine') {
+        addLight(d.x, d.y - 72, 120 * lightScale, '#ffd58a', 0.12 * lightScale)
+      }
+    }
+    // player lantern
+    const p = this.player
+    if (p) addLight(p.cx, p.cy - 10, 170 * lightScale, '#ffbe72', 0.10 * lightScale)
+    // boss glow
+    if (this.boss && !this.boss.dead) addLight(this.boss.x, this.boss.y - 70, 180 * lightScale, this.boss.type === 'hollow' ? '#ff8b96' : '#b9a8ff', 0.08 * lightScale)
+
+    // bloom pass (stronger with bloom setting)
+    if (bloom > 0) {
+      ctx.globalAlpha = 0.18 + bloom * 0.22
+      const b1 = ctx.createRadialGradient(v.camX + v.viewW * 0.5, v.camY + v.viewH * 0.35, 10, v.camX + v.viewW * 0.5, v.camY + v.viewH * 0.35, Math.max(v.viewW, v.viewH) * 0.55)
+      b1.addColorStop(0, rgba(bio.accent2 || '#fff0c8', 0.22 * bloom))
+      b1.addColorStop(1, 'rgba(255,255,255,0)')
+      ctx.fillStyle = b1
+      ctx.fillRect(x, y, w, h)
+      // hot light bloom spots
+      for (const d of (room.decals || [])) {
+        if (d.type === 'lantern') addLight(d.x, d.y + 8, 60 + bloom * 40, d.color || '#ffcf8a', 0.08 * bloom)
+        if (d.type === 'crystal') addLight(d.x, (d.y <= 2 ? 60 : d.y - 50), 50 + bloom * 30, '#ffc8ff', 0.06 * bloom)
+      }
+      addLight(p ? p.cx : v.camX + v.viewW * 0.5, p ? p.cy - 10 : v.camY + v.viewH * 0.6, 90 + bloom * 70, '#ffcf8a', 0.07 * bloom)
+    }
+    ctx.restore()
+
+    // top haze / atmosphere depth
+    if (q >= 2) {
+      ctx.save()
+      ctx.globalAlpha = q === 3 ? 0.12 : 0.07
+      const haze = ctx.createLinearGradient(0, v.camY, 0, v.camY + v.viewH * 0.55)
+      haze.addColorStop(0, rgba(bio.sky2 || '#7aa8d8', 0.55))
+      haze.addColorStop(1, 'rgba(0,0,0,0)')
+      ctx.fillStyle = haze
+      ctx.fillRect(x, v.camY - 10, w, v.viewH * 0.6)
+      ctx.restore()
+    }
+  }
+
   // ── Particles, afterimages, bursts ─────────────────────────────────────────
   addParticle(p) {
-    if (this.particles.length > 420) return
+    const cap = this.particleCap()
+    if (this.particles.length > cap) return
     p.max = p.life
     this.particles.push(p)
   }
 
   burst(x, y, o = {}) {
     const { count = 8, kind = 'spark', colors, color, speed = 260, size = 2.6, life = 0.4, gravity = 0, spread = null, drag = 0 } = o
-    for (let i = 0; i < count; i++) {
+    const n = Math.max(1, Math.round(count * this.particleMul()))
+    for (let i = 0; i < n; i++) {
       const a = spread !== null ? rand(-spread, spread) : rand(0, TAU)
       const sp = speed * (0.35 + Math.random() * 0.75)
       const c = color || (colors ? colors[(Math.random() * colors.length) | 0] : '#ffe6b0')
@@ -947,6 +1174,46 @@ export class Game {
     this.audio.sfx('uiBack')
   }
 
+  openSettings(from = 'title') {
+    this.settingsReturn = from
+    if (from === 'pause') $('pause-screen').classList.add('hidden')
+    $('settings-screen').classList.remove('hidden')
+    this.syncSettingsUI()
+    this.audio.sfx('uiClick')
+  }
+
+  closeSettings() {
+    $('settings-screen').classList.add('hidden')
+    if (this.settingsReturn === 'pause') $('pause-screen').classList.remove('hidden')
+    this.audio.sfx('uiBack')
+  }
+
+  syncSettingsUI() {
+    const g = this.gfx
+    const setVal = (id, v) => { const el = $(id); if (el) el.value = String(v) }
+    const setCheck = (id, v) => { const el = $(id); if (el) el.checked = !!v }
+    setVal('set-resolution', g.resolution)
+    setVal('set-vsync', g.vsync)
+    setVal('set-shadows', g.shadows)
+    setVal('set-lighting', g.lighting)
+    setVal('set-particles', g.particles)
+    setVal('set-textures', g.textures)
+    setVal('set-bgfx', g.bgfx)
+    setVal('set-aa', g.aa ? 'on' : 'off')
+    setVal('set-ambient', g.ambient)
+    setVal('set-anims', g.anims)
+    setVal('set-bloom', g.bloom)
+    setVal('set-fog', g.fog)
+    setCheck('set-fps', g.fps)
+    const rv = $('set-resolution-val'); if (rv) rv.textContent = g.resolution + '%'
+    const bv = $('set-bloom-val'); if (bv) bv.textContent = g.bloom + '%'
+    const fl = $('set-fps-label'); if (fl) fl.textContent = g.fps ? 'On' : 'Off'
+    const note = $('settings-note'); if (note) note.textContent = `Preset: ${g.preset.charAt(0).toUpperCase() + g.preset.slice(1)}`
+    document.querySelectorAll('.preset-btn[data-preset]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.preset === g.preset)
+    })
+  }
+
   openLore(pk) {
     this.dialogueOpen = true
     this.input.enabled = false; this.input.clear()
@@ -1014,6 +1281,9 @@ export class Game {
     on('btn-pause-sound', () => this.toggleSound())
     on('btn-title-controls', () => this.openControls('title'))
     on('btn-pause-controls', () => this.openControls('pause'))
+    on('btn-title-settings', () => this.openSettings('title'))
+    on('btn-pause-settings', () => this.openSettings('pause'))
+    on('btn-settings-close', () => this.closeSettings())
     on('btn-controls-close', () => this.closeControls())
     on('btn-lore-close', () => this.closeLore())
     on('btn-pause', () => this.openPause())
@@ -1028,6 +1298,43 @@ export class Game {
     // clicking the dim backdrop of controls closes from title, not pause
     const ctrl = $('controls-screen')
     if (ctrl) ctrl.addEventListener('click', e => { if (e.target === ctrl && this.controlsReturn === 'title') this.closeControls() })
+    const settings = $('settings-screen')
+    if (settings) settings.addEventListener('click', e => { if (e.target === settings && this.settingsReturn === 'title') this.closeSettings() })
+
+    // settings controls
+    document.querySelectorAll('.preset-btn[data-preset]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.preventDefault()
+        const name = btn.dataset.preset
+        if (name === 'custom') { this.applyGraphicsSettings({ preset: 'custom' }, { keepPreset: true }); return }
+        this.applyGraphicsSettings({ ...GFX_PRESETS[name] }, { keepPreset: true })
+        this.audio.sfx('uiClick')
+      })
+    })
+    const bindSel = (id, key, transform = v => v) => {
+      const el = $(id); if (!el) return
+      el.addEventListener('change', () => { this.applyGraphicsSettings({ [key]: transform(el.value), preset: 'custom' }, { keepPreset: true }) })
+    }
+    const bindRange = (id, key) => {
+      const el = $(id); if (!el) return
+      el.addEventListener('input', () => {
+        this.applyGraphicsSettings({ [key]: +el.value, preset: 'custom' }, { keepPreset: true })
+      })
+    }
+    bindRange('set-resolution', 'resolution')
+    bindSel('set-vsync', 'vsync')
+    bindSel('set-shadows', 'shadows')
+    bindSel('set-lighting', 'lighting')
+    bindSel('set-particles', 'particles')
+    bindSel('set-textures', 'textures')
+    bindSel('set-bgfx', 'bgfx')
+    bindSel('set-aa', 'aa', v => v === 'on')
+    bindSel('set-ambient', 'ambient')
+    bindSel('set-anims', 'anims')
+    bindRange('set-bloom', 'bloom')
+    bindSel('set-fog', 'fog')
+    const fps = $('set-fps')
+    if (fps) fps.addEventListener('change', () => this.applyGraphicsSettings({ fps: fps.checked, preset: 'custom' }, { keepPreset: true }))
   }
 
   onGlobalKey(e) {
@@ -1035,9 +1342,14 @@ export class Game {
     const tag = (e.target && e.target.tagName) || ''
     if (tag === 'BUTTON' && (e.code === 'Enter' || e.code === 'Space')) return
     const controlsOpen = !$('controls-screen').classList.contains('hidden')
+    const settingsOpen = !$('settings-screen').classList.contains('hidden')
     const loreOpen = !$('lore-screen').classList.contains('hidden')
     if (controlsOpen) {
       if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); this.closeControls() }
+      return
+    }
+    if (settingsOpen) {
+      if (e.code === 'Escape') { e.preventDefault(); this.closeSettings() }
       return
     }
     if (loreOpen) {
@@ -1069,24 +1381,26 @@ export class Game {
   render(now) {
     const ctx = this.ctx, v = this.view, room = this.room, bio = this.biome, S = this.state
     const time = now
+    const gfx = this.gfx || GFX_PRESETS.high
     ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.imageSmoothingEnabled = !!gfx.aa
     ctx.fillStyle = '#05040c'
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height)
     if (!room) return
     const s = v.dpr * v.scale
     ctx.setTransform(s, 0, 0, s, (-v.camX + v.shakeX) * s, (-v.camY + v.shakeY) * s)
-    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingEnabled = !!gfx.aa
     const prof = window.__hmProf ? (this.prof = {}) : null
     let pt = performance.now()
     const mark = k => { if (prof) { const n = performance.now(); prof[k] = Math.round(n - pt); pt = n } }
-    drawBackground(ctx, v, bio, room, time); mark('bg')
-    drawWeather(ctx, v, bio, time, 'back'); mark('weatherBack')
-    const layer = getRoomLayer(room, bio, this.layerScale)
+    drawBackground(ctx, v, bio, room, time, gfx); mark('bg')
+    if (gfx.bgfx !== 'off') drawWeather(ctx, v, bio, time, 'back', gfx); mark('weatherBack')
+    const layer = getRoomLayer(room, bio, this.layerScale, gfx)
     drawRoomLayer(ctx, layer, v); mark('layer')
 
     // Terrain hazards & floating platforms
-    drawHazards(ctx, room.hazards || [], bio, time)
-    drawMovers(ctx, this.movers, bio, time); mark('hazardsMovers')
+    drawHazards(ctx, room.hazards || [], bio, time, gfx)
+    drawMovers(ctx, this.movers, bio, time, gfx); mark('hazardsMovers')
 
     // Dynamic props
     for (const g of this.gates) {
@@ -1094,48 +1408,54 @@ export class Game {
       ctx.save()
       ctx.beginPath(); ctx.rect(g.x - 12, g.y - 8, g.w + 24, g.h + 16); ctx.clip()
       ctx.translate(0, -(1 - g.anim) * (g.h + 14))
-      drawGate(ctx, g, time, bio)
+      drawGate(ctx, g, time, bio, gfx)
       ctx.restore()
     }
-    for (const br of this.breaks) if (!br.broken) drawBreakable(ctx, br, time)
+    for (const br of this.breaks) if (!br.broken) drawBreakable(ctx, br, time, gfx)
     const p = this.player
     for (const b of this.benches) {
       const near = Math.abs(p.cx - (b.x + 46)) < 115
-      drawBenchBase(ctx, b, bio, time, near)
-      drawBenchDynamic(ctx, b, near, time)
+      drawBenchBase(ctx, b, bio, time, near, gfx)
+      drawBenchDynamic(ctx, b, near, time, gfx)
     }
-    for (const l of this.levers) drawLever(ctx, l, l.active, !!(l.requires && !S.flags[l.requires]), time)
-    for (const pk of this.pickups) drawPickup(ctx, pk, time, Math.abs(p.cx - pk.x) < 120)
-    for (const g of this.loot) drawGeo(ctx, { x: g.x, y: g.y }, time)
+    for (const l of this.levers) drawLever(ctx, l, l.active, !!(l.requires && !S.flags[l.requires]), time, gfx)
+    for (const pk of this.pickups) drawPickup(ctx, pk, time, Math.abs(p.cx - pk.x) < 120, gfx)
+    for (const g of this.loot) drawGeo(ctx, { x: g.x, y: g.y }, time, gfx)
 
-    drawWorldAtmosphere(ctx, this, time); mark('props')
-    drawAttacks(ctx, this.attacks, time); mark('atmos')
+    if (gfx.ambient !== 'off') drawWorldAtmosphere(ctx, this, time, gfx); mark('props')
+    drawAttacks(ctx, this.attacks, time, gfx); mark('atmos')
+
+    // Soft shadows (quality dependent)
+    if (gfx.shadows !== 'off') this.drawEntityShadows(ctx, gfx)
 
     // Creatures, boss, Wren
     for (const e of this.enemies) {
-      if (e.x > v.camX - 160 && e.x < v.camX + v.viewW + 160) drawEnemyEntity(ctx, e, time)
+      if (e.x > v.camX - 180 && e.x < v.camX + v.viewW + 180) drawEnemyEntity(ctx, e, time, gfx)
     }
     const boss = this.boss
     if (boss && !(boss.dead && boss.deadT > 0.85)) {
       ctx.save()
       if (boss.dead) ctx.globalAlpha = clamp(1 - boss.deadT / 0.85, 0, 1)
-      drawBossEntity(ctx, boss, time)
+      drawBossEntity(ctx, boss, time, gfx)
       ctx.restore()
     }
     if (p.state !== 'dead' || this.deathT < 1.2) {
-      drawPlayerAuras(ctx, this, time)
+      drawPlayerAuras(ctx, this, time, gfx)
       ctx.save()
       if (p.invuln > 0.15 && p.hurtT <= 0 && p.state !== 'dead') {
         const blink = 0.5 + 0.5 * Math.abs(Math.sin(time * 26))
         ctx.globalAlpha = 0.42 + 0.58 * blink
       }
-      drawHero(ctx, p, time)
+      drawHero(ctx, p, time, { gfx })
       ctx.restore()
-      drawSlash(ctx, p, time)
+      drawSlash(ctx, p, time, gfx)
     }
-    drawShots(ctx, this.shots, time)
-    drawParticles(ctx, this.particles)
-    drawWeather(ctx, v, bio, time, 'front'); mark('actors')
+    drawShots(ctx, this.shots, time, gfx)
+    drawParticles(ctx, this.particles, gfx)
+    if (gfx.bgfx !== 'off') drawWeather(ctx, v, bio, time, 'front', gfx); mark('actors')
+
+    // Post-lighting / bloom pass (screen space in world transform handled inside)
+    if (gfx.lighting !== 'low' || gfx.bloom > 0) this.drawLightingPass(ctx, v, room, bio, time, gfx)
 
     // Screen space HUD & overlays
     ctx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0)

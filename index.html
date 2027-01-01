@@ -66,6 +66,7 @@
             <button id="btn-title-sound" class="btn btn-ghost">Sound: On</button>
             <button id="btn-title-controls" class="btn btn-ghost">Controls</button>
           </div>
+          <button id="btn-title-settings" class="btn btn-ghost">Graphics &amp; Display</button>
         </div>
         <p class="title-foot" id="title-foot">A hand-painted metroidvania · Six realms · Wield the nail · Mend at lanterns</p>
       </div>
@@ -128,7 +129,43 @@
           <button id="btn-pause-map" class="btn">View Map</button>
           <button id="btn-pause-sound" class="btn">Sound: On</button>
           <button id="btn-pause-controls" class="btn">Controls</button>
+          <button id="btn-pause-settings" class="btn">Graphics &amp; Display</button>
           <button id="btn-pause-title" class="btn btn-danger">Return to Title</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <section id="settings-screen" class="screen modal-screen hidden">
+      <div class="panel settings-panel">
+        <div class="panel-kicker">Forge the View</div>
+        <h2 class="panel-title">Graphics &amp; Display</h2>
+        <p class="settings-sub">Every option applies immediately and is saved on this device.</p>
+        <div class="settings-presets" id="settings-presets">
+          <button class="preset-btn" data-preset="low">Low</button>
+          <button class="preset-btn" data-preset="medium">Medium</button>
+          <button class="preset-btn" data-preset="high">High</button>
+          <button class="preset-btn" data-preset="ultra">Ultra</button>
+          <button class="preset-btn" data-preset="custom">Custom</button>
+        </div>
+        <div class="settings-grid">
+          <label class="setting-row"><span>Resolution Scale</span><div class="setting-control"><input id="set-resolution" type="range" min="50" max="100" step="5"><output id="set-resolution-val">100%</output></div></label>
+          <label class="setting-row"><span>VSync / Frame Cap</span><div class="setting-control"><select id="set-vsync"><option value="on">On (60 FPS)</option><option value="off">Off (Uncapped)</option><option value="30">30 FPS Cap</option></select></div></label>
+          <label class="setting-row"><span>Shadow Quality</span><div class="setting-control"><select id="set-shadows"><option value="off">Off</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div></label>
+          <label class="setting-row"><span>Lighting Quality</span><div class="setting-control"><select id="set-lighting"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div></label>
+          <label class="setting-row"><span>Particle Quality</span><div class="setting-control"><select id="set-particles"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div></label>
+          <label class="setting-row"><span>Texture / Detail</span><div class="setting-control"><select id="set-textures"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div></label>
+          <label class="setting-row"><span>Background Effects</span><div class="setting-control"><select id="set-bgfx"><option value="off">Off</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div></label>
+          <label class="setting-row"><span>Anti-Aliasing</span><div class="setting-control"><select id="set-aa"><option value="off">Off</option><option value="on">On</option></select></div></label>
+          <label class="setting-row"><span>Ambient Effects</span><div class="setting-control"><select id="set-ambient"><option value="off">Off</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div></label>
+          <label class="setting-row"><span>Animation Effects</span><div class="setting-control"><select id="set-anims"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div></label>
+          <label class="setting-row"><span>Bloom Intensity</span><div class="setting-control"><input id="set-bloom" type="range" min="0" max="100" step="5"><output id="set-bloom-val">50%</output></div></label>
+          <label class="setting-row"><span>Fog Quality</span><div class="setting-control"><select id="set-fog"><option value="off">Off</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div></label>
+          <label class="setting-row setting-row-toggle"><span>FPS Counter</span><div class="setting-control"><label class="toggle"><input id="set-fps" type="checkbox"><i></i><b id="set-fps-label">Off</b></label></div></label>
+        </div>
+        <div class="settings-footer">
+          <div class="settings-note" id="settings-note">Preset: High</div>
+          <button id="btn-settings-close" class="btn btn-primary">Apply &amp; Return</button>
         </div>
       </div>
     </section>
@@ -169,6 +206,7 @@
     </section>
 
     <div id="toasts" class="toasts" aria-live="polite"></div>
+    <div id="fps-counter" class="fps-counter hidden" aria-hidden="true">-- FPS</div>
   </div>
 
   <script type="module" src="./src/main.js"></script>

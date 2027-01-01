@@ -4,11 +4,11 @@ import { TAU, clamp, lerp, easeOut, ease, ribbon, glow, ellipse, rgba } from '..
 
 const C = {
   outline: '#1c0d1b', ink: '#2b1424',
-  cloakLight: '#ef6260', cloak: '#c3304a', cloakMid: '#99203c', cloakDark: '#5e132b',
+  cloakLight: '#f06a68', cloak: '#c3304a', cloakMid: '#99203c', cloakDark: '#5e132b', cloakInner: '#d8a0a8',
   tunic: '#2c2740', tunicLight: '#4a4166', limb: '#211b30', limbLight: '#3d3452',
   ivoryLight: '#fff9ea', ivory: '#e9dcc4', ivoryMid: '#c9b79e', ivoryDark: '#8b7a72',
   gold: '#f4c26b', goldDark: '#9c6428', steel: '#dbe5f2', steelDark: '#74839f',
-  eye: '#ffb347', eyeHot: '#fff0b0',
+  eye: '#ffb347', eyeHot: '#fff0b0', scarf: '#7a3348',
 }
 
 const clamp01 = v => clamp(v, 0, 1)
@@ -117,6 +117,13 @@ function drawCloak(ctx, p, t, pose) {
   ctx.strokeStyle = C.outline
   ctx.lineJoin = 'round'; ctx.lineWidth = 3.4
   ctx.fill(); ctx.stroke()
+  // inner lining glimpse near shoulder
+  ctx.save(); ctx.clip()
+  const inner = ctx.createLinearGradient(pts[0][0], pts[0][1], pts[2][0], pts[2][1])
+  inner.addColorStop(0, 'rgba(245,200,190,0.28)'); inner.addColorStop(1, 'rgba(245,200,190,0)')
+  ctx.fillStyle = inner
+  ctx.beginPath(); ctx.ellipse(pts[0][0] + 6, pts[0][1] + 18, 18, 34, -0.2, 0, TAU); ctx.fill()
+  ctx.restore()
   // Tattered tips
   const last = pts[pts.length - 1], prev = pts[pts.length - 2]
   let tx = last[0] - prev[0], ty = last[1] - prev[1]
@@ -265,19 +272,27 @@ function drawMask(ctx, hx, hy, rot, eyeGlow, t, heal = false) {
   ctx.beginPath(); ctx.moveTo(-6, -19); ctx.lineTo(-4, -12); ctx.lineTo(-7, -7); ctx.stroke()
   ctx.beginPath(); ctx.moveTo(11, 13); ctx.lineTo(7, 15); ctx.lineTo(6, 19); ctx.stroke()
   // Eyes
+  const blink = (Math.sin(t * 0.9) > 0.985 || (Math.sin(t * 1.7 + 0.4) > 0.992)) ? 0.12 : 1
   if (heal) {
     ctx.strokeStyle = '#3a2232'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'
     ctx.beginPath(); ctx.moveTo(-7, -1); ctx.quadraticCurveTo(-3, 2, 1, -1); ctx.stroke()
     ctx.beginPath(); ctx.moveTo(6, -1); ctx.quadraticCurveTo(10, 2, 14, -1); ctx.stroke()
   } else {
+    // eye glow bloom
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'
+    glow(ctx, -2, -3, 10, C.eye, 0.18 * eyeGlow)
+    glow(ctx, 10, -2, 10, C.eye, 0.18 * eyeGlow)
+    ctx.restore()
     const eye = (ex, ey, rx, ry, rot2) => {
-      ctx.save(); ctx.translate(ex, ey); ctx.rotate(rot2)
+      ctx.save(); ctx.translate(ex, ey); ctx.rotate(rot2); ctx.scale(1, blink)
       ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU)
       ctx.fillStyle = '#160b18'; ctx.fill()
       const pg = ctx.createRadialGradient(0, 0.5, 0, 0, 0.5, 4.5)
       pg.addColorStop(0, C.eyeHot); pg.addColorStop(0.5, C.eye); pg.addColorStop(1, 'rgba(255,140,50,0)')
       ctx.fillStyle = pg; ctx.beginPath(); ctx.ellipse(0.6, 1, 3.6, 4.2, 0, 0, TAU); ctx.fill()
       ctx.fillStyle = '#2a1020'; ctx.beginPath(); ctx.ellipse(0.6, 1, 1.25, 1.7, 0, 0, TAU); ctx.fill()
+      // specular
+      ctx.fillStyle = 'rgba(255,255,240,0.85)'; ctx.beginPath(); ctx.arc(-0.8, -1.2, 0.8, 0, TAU); ctx.fill()
       ctx.restore()
     }
     eye(-3, -4.5, 4.2, 6.2, -0.28)
@@ -365,9 +380,15 @@ export function drawHero(ctx, p, time, opts = {}) {
   const lean = state === 'run' ? 4 : state === 'dash' ? 10 : state === 'jump' ? 2 : state === 'hurt' ? -7 : 0
   pose.lean = lean
 
+  // squash & stretch for life
+  const landK = clamp(p.landSquash || 0, 0, 1)
+  const jumpK = state === 'jump' ? clamp(-p.vy / 900, 0, 1) : 0
+  const sx = 1 + landK * 0.10 - jumpK * 0.04
+  const sy = 1 - landK * 0.12 + jumpK * 0.06
+
   ctx.save()
   ctx.translate(fx, fy)
-  ctx.scale(p.facing, 1)
+  ctx.scale(p.facing * sx, sy)
   if (state === 'dash') ctx.translate(0, -4)
   if (p.hitFlash > 0) { /* white-hot outline handled after */ }
 
