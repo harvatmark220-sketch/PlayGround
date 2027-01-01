@@ -12,6 +12,9 @@ export const forest = {
     ],
     hazards: [PIT(520, 160, 'thorns')],
     benches: [BENCH('forest', 190, 'Mossgate Shrine')],
+    npcs: [{ id:'sera', x:700, y:GROUND_Y, name:'Sera', text:'The roots bow around the old keeper. Bring a clear head and stand below the hanging bells.' }],
+    stations: [{ id:'forest_station', x:860, y:GROUND_Y, name:'Verdant Waystation' }],
+    echoes: [{ id:'echo_f1', x:320, y:GROUND_Y, amount:25 }],
     pickups: [
       PICK('relic_moss', 'relic', 1270, 310, { name: 'Mossgrown Idol', text: 'A small stone moth, warm as a loaf of bread. The moss refuses to let it go.' }),
       PICK('lore_f1', 'lore', 330, 598, { title: 'Mossgate', text: 'The roots broke the old road long ago. The gardeners simply planted a new one.' }),

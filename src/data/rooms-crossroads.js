@@ -15,6 +15,11 @@ export const crossroads = {
     breakables: [BREAK(0, 235, 40, 'break_c1', 'ivy', 130)],
     gates: [GATE(1238, 'shortcut_forest', 36, 160, 225)],
     benches: [BENCH('crossroads', 300, 'Dustfall Lantern')],
+    npcs: [{ id:'lio', x:620, y:GROUND_Y, name:'Lio', quest:'q_cartographer', text:'Take the lantern path west. A cartographer’s ink remembers where roads have been, but not where they are going.' }],
+    shops: [{ id:'bram_shop', x:940, y:GROUND_Y, name:'Bram’s Relic Stall', text:'Bram arranges masks, vessels, and old bright things. Purchases are paid in Geo.' }],
+    quests: [{ id:'q_cartographer', x:620, y:GROUND_Y, name:'The Cartographer’s Plea', text:'Meet Lio and search the kingdom roads for the lost map etching.' }],
+    stations: [{ id:'c1', x:760, y:GROUND_Y, name:'Dustfall Waystation' }],
+    echoes: [{ id:'echo_c1', x:1120, y:GROUND_Y, amount:25 }],
     pickups: [
       PICK('lore_c1', 'lore', 500, 598, { title: 'The Kingdom Below', text: 'They lit a lantern for every road, so that no traveller would ever be lost in the dark. Then the roads forgot the lanterns. The lanterns never forgot the roads.' }),
     ],

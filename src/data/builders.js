@@ -45,6 +45,7 @@ export function makeRoom(def) {
   return {
     w: 1280, h: ROOM_H, platforms: [], hazards: [], movers: [], gates: [], breakables: [],
     levers: [], benches: [], pickups: [], loot: [], enemies: [], exits: [], boss: null,
+    npcs: [], shops: [], quests: [], stations: [], echoes: [],
     decals: [], map: { x: 0, y: 0 }, ...def,
   }
 }

@@ -16,6 +16,8 @@ export const city = {
     gates: [GATE(0, 'shortcut_city', 34, 152, 222, { kind: 'aqueduct' })],
     levers: [LEVER(400, 'shortcut_city', GROUND_Y, { id: 'lever_city', label: 'Aqueduct Sluice' })],
     benches: [BENCH('rain', 235, 'Rainfall Terrace')],
+    stations: [{ id:'city_station', x:760, y:GROUND_Y, name:'Rainfall Waystation' }],
+    echoes: [{ id:'echo_city1', x:1180, y:GROUND_Y, amount:25 }],
     pickups: [
       PICK('lore_a1', 'lore', 330, 598, { title: 'Crownfall', text: 'When the rain began, the citizens rejoiced: at last, something fell from above without being thrown. It has not stopped since. The aqueduct sluice still opens the old road back to the lake.' }),
     ],
