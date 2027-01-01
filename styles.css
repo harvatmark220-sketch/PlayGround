@@ -302,8 +302,7 @@ body.touch #btn-inv { right: calc(120px + var(--safe-r)); }
 .touch-stack { display: flex; flex-direction: column; gap: 8px; align-items: center; margin-bottom: 6px; }
 .t-up, .t-down { width: clamp(40px, 8.6vmin, 50px); height: clamp(40px, 8.6vmin, 50px); opacity: 0.78; }
 .touch-stack .t-up { display: none; }
-.touch-actions { position: relative; display: grid; grid-template-columns: auto auto; grid-template-areas: "heal jump" "dash attack" "use attack"; align-items: end; justify-items: center; gap: 8px 12px; }
-.t-jump { grid-area: jump; }
+.touch-actions { position: relative; display: grid; grid-template-columns: auto auto; grid-template-areas: "heal attack" "dash attack" "use attack"; align-items: end; justify-items: center; gap: 8px 12px; }
 .t-attack { grid-area: attack; align-self: end; }
 .t-dash { grid-area: dash; }
 .t-heal { grid-area: heal; }
