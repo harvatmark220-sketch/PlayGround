@@ -30,6 +30,7 @@ export class Player {
     this.standingOn = null; this.lastSafe = { x, y: feet - PH }
     this.moveAxis = 0; this.downHeld = false
     this.afterimageT = 0; this.dustT = 0
+    this.landSquash = 0; this.landT = 0
   }
 
   get rect() { return { x: this.x, y: this.y, w: this.w, h: this.h } }
@@ -66,6 +67,8 @@ export class Player {
     if (this.comboWindow > 0) this.comboWindow -= dt
     if (this.jumpBuffer > 0) this.jumpBuffer -= dt
     if (this.attackBuffer > 0) this.attackBuffer -= dt
+    if (this.landSquash > 0) this.landSquash = Math.max(0, this.landSquash - dt * 5.5)
+    if (this.landT > 0) this.landT -= dt
     this.downHeld = input.down
 
     // ── Death: let the animation play out; game handles respawn ──────────────
@@ -260,6 +263,7 @@ export class Player {
           this.y = s.y - this.h
           this.onGround = true
           this.standingOn = s
+          if (this.vy > 220 && !prevGround) { this.landSquash = clamp(this.vy / 1400, 0.12, 1); this.landT = 0.12 }
           if (this.vy > 520 && !prevGround) game.onLand(this.vy)
           this.vy = 0
         } else if (this.vy < 0) {
