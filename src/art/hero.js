@@ -1,6 +1,6 @@
 // Hollowmere — hand-drawn hero: Wren, the Lamplighter.
 // A pale horned mask, a tattered crimson cloak and a slender silver nail.
-import { TAU, clamp, lerp, easeOut, ease, ribbon, glow, ellipse, rgba } from '../utils.js'
+import { TAU, clamp, lerp, easeOut, ease, ribbon, glow, ellipse, rgba, roundRect } from '../utils.js'
 
 const C = {
   outline: '#1c0d1b', ink: '#2b1424',
@@ -64,49 +64,51 @@ function cloakGradient(ctx) {
 
 function drawCloak(ctx, p, t, pose) {
   const { motion, bob, run, crouch, tilt } = pose
-  const w1 = Math.sin(t * 2.6) * 2.2, w2 = Math.sin(t * 2.6 + 1.2) * 3.2, w3 = Math.sin(t * 2.6 + 2.1) * 3.8
+  const w1 = Math.sin(t * 2.8) * 2.4, w2 = Math.sin(t * 2.8 + 1.2) * 3.4, w3 = Math.sin(t * 2.8 + 2.1) * 4.2
   let pts, widths, tethers
-  const base = [-2, -60 + bob + crouch * 0.4]
+  const base = [-3, -62 + bob + crouch * 0.4]
   if (motion === 'run') {
     const s = Math.sin(run * 2) * 3
-    pts = [base, [-14, -55 + bob + s * 0.3], [-29, -49 + s * 0.6], [-44, -40 + s], [-58, -29 + w1 + s]]
-    widths = [25, 35, 39, 33, 19]
-    tethers = [[-8, -19, 11, 4], [-2, -12, 12, -3], [5, -19, 8, -4]]
+    pts = [base, [-16, -56 + bob + s * 0.3], [-33, -48 + s * 0.7], [-50, -37 + s], [-66, -24 + w1 + s]]
+    widths = [27, 38, 44, 36, 20]
+    tethers = [[-10, -22, 12, 5], [-2, -14, 13, -3], [6, -20, 9, -4]]
   } else if (motion === 'jump') {
-    pts = [base, [-10, -49 + bob], [-17, -35 + bob], [-22, -20 + w1 * 0.4], [-25, -5 + w1]]
-    widths = [25, 33, 36, 29, 18]
-    tethers = [[-9, -14, 9, 2], [-3, -10, 11, -2], [4, -17, 7, -5]]
+    pts = [base, [-12, -50 + bob], [-20, -34 + bob], [-24, -16 + w1 * 0.5], [-26, 2 + w1]]
+    widths = [27, 36, 40, 32, 19]
+    tethers = [[-10, -16, 10, 2], [-4, -12, 12, -2], [5, -18, 8, -5]]
   } else if (motion === 'fall') {
-    pts = [base, [-13, -59 + bob], [-28, -56 + w1 * 0.5], [-43, -49 + w2 * 0.6], [-57, -39 + w2]]
-    widths = [25, 34, 37, 30, 18]
-    tethers = [[-6, -14, 9, 5], [1, -10, 12, 0], [8, -13, 7, -4]]
+    pts = [base, [-15, -60 + bob], [-31, -55 + w1 * 0.5], [-47, -46 + w2 * 0.7], [-63, -34 + w2]]
+    widths = [27, 36, 40, 32, 18]
+    tethers = [[-7, -16, 10, 6], [1, -11, 13, 0], [9, -14, 8, -4]]
   } else if (motion === 'dash') {
     const s = Math.sin(t * 32) * 1.5
-    pts = [base, [-18, -55 + bob], [-38, -51 + s], [-58, -46 + s], [-78, -41 + s]]
-    widths = [24, 31, 27, 19, 8]
-    tethers = [[-4, -11, 4, 3], [2, -7, 4, -1], [5, -8, 2, -2]]
+    pts = [base, [-20, -56 + bob], [-44, -52 + s], [-68, -46 + s], [-92, -40 + s]]
+    widths = [26, 33, 28, 20, 8]
+    tethers = [[-4, -12, 4, 3], [2, -8, 4, -1], [6, -9, 2, -2]]
   } else if (motion === 'heal') {
-    pts = [base, [-13, -48 + bob], [-23, -34 + bob], [-28, -18 + w1 * 0.4], [-27, -2 + w1 * 0.5]]
-    widths = [25, 35, 41, 40, 31]
-    tethers = [[-9, -14, 10, 0], [-3, -12, 9, -2], [3, -15, 6, -3]]
+    pts = [base, [-15, -48 + bob], [-26, -32 + bob], [-30, -14 + w1 * 0.4], [-28, 2 + w1 * 0.5]]
+    widths = [27, 38, 46, 44, 34]
+    tethers = [[-10, -16, 11, 0], [-4, -14, 10, -2], [4, -16, 7, -3]]
   } else if (motion === 'rest') {
-    pts = [[-2, -32 + bob], [-15, -28 + bob], [-27, -17], [-34, -4 + w1 * 0.4], [-33, 7 + w1 * 0.3]]
-    widths = [24, 36, 42, 38, 30]
-    tethers = [[-10, -12, 8, 1], [-4, -10, 8, -3], [4, -11, 5, -2]]
+    pts = [[-2, -32 + bob], [-17, -28 + bob], [-30, -15], [-38, -2 + w1 * 0.4], [-36, 10 + w1 * 0.3]]
+    widths = [26, 38, 46, 42, 32]
+    tethers = [[-12, -14, 9, 1], [-5, -11, 9, -3], [5, -12, 6, -2]]
   } else if (motion === 'hurt') {
-    pts = [[-2, -58 + bob], [-13, -49 + bob], [-25, -36], [-35, -21 + w2], [-40, -5 + w2 * 1.4]]
-    widths = [25, 34, 38, 30, 17]
-    tethers = [[-8, -12, 10, 3], [-1, -10, 10, 0], [5, -13, 6, -3]]
+    pts = [[-2, -60 + bob], [-15, -50 + bob], [-29, -36], [-40, -20 + w2], [-46, -2 + w2 * 1.4]]
+    widths = [27, 36, 42, 32, 18]
+    tethers = [[-9, -14, 11, 3], [-1, -11, 11, 0], [6, -15, 7, -3]]
   } else {
-    pts = [base, [-9, -53 + bob], [-18, -41 + bob], [-25, -27 + w1 * 0.5], [-30, -13 + w2]]
-    widths = [25, 34, 38, 35, 26]
-    tethers = [[-9, -14, 9, 2], [-2, -12, 12, -1], [4, -17, 7, -4]]
+    // idle: gentle breathing sway
+    const breathe = Math.sin(t * 1.8) * 1.2
+    pts = [base, [-10, -54 + bob + breathe * 0.3], [-20, -40 + bob + breathe], [-28, -24 + w1 * 0.6], [-34, -8 + w2]]
+    widths = [27, 36, 42, 38, 28]
+    tethers = [[-10, -16, 10, 2], [-2, -14, 13, -1], [5, -18, 8, -4]]
   }
   if (motion === 'attack') {
     const lunge = pose.lunge || 0
-    pts = [[base[0] - lunge * 0.2, base[1]], [-14 - lunge * 0.3, -54 + bob], [-31 - lunge * 0.4, -49 + w1], [-48 - lunge * 0.5, -38 + w2 * 0.6], [-62 - lunge * 0.6, -24 + w3 * 0.5]]
-    widths = [25, 35, 39, 31, 17]
-    tethers = [[-8, -13, 10, 3], [-1, -10, 11, -1], [5, -14, 7, -4]]
+    pts = [[base[0] - lunge * 0.2, base[1]], [-16 - lunge * 0.35, -55 + bob], [-36 - lunge * 0.5, -48 + w1], [-56 - lunge * 0.6, -36 + w2 * 0.7], [-72 - lunge * 0.7, -20 + w3 * 0.6]]
+    widths = [27, 38, 42, 34, 18]
+    tethers = [[-9, -14, 11, 4], [-1, -11, 12, -1], [6, -16, 8, -4]]
   }
 
   const fill = cloakGradient(ctx)
@@ -216,9 +218,15 @@ function drawLegs(ctx, pose) {
   // boots
   const boot = (foot, back) => {
     ctx.save(); ctx.translate(foot[0], foot[1])
-    ctx.beginPath(); ctx.moveTo(-6, -2); ctx.quadraticCurveTo(0, -6, 8, -2); ctx.quadraticCurveTo(13, 0, 9, 2.5); ctx.lineTo(-6, 2.5); ctx.closePath()
-    ctx.fillStyle = back ? '#1a1524' : '#2a2137'; ctx.fill(); ctx.strokeStyle = C.outline; ctx.lineWidth = 1.8; ctx.stroke()
-    ctx.strokeStyle = 'rgba(240,205,170,0.4)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-3, -2.2); ctx.lineTo(5, -3.2); ctx.stroke()
+    // boot upper
+    ctx.fillStyle = back ? '#1a1524' : '#2a2137'
+    ctx.strokeStyle = C.outline; ctx.lineWidth = 1.8
+    ctx.beginPath(); ctx.moveTo(-7, -2); ctx.quadraticCurveTo(0, -7, 9, -2); ctx.quadraticCurveTo(14, 0, 10, 2.8); ctx.lineTo(-7, 2.8); ctx.closePath(); ctx.fill(); ctx.stroke()
+    // cuff
+    ctx.strokeStyle = back ? '#3a3048' : '#5a4a68'; ctx.lineWidth = 2.2
+    ctx.beginPath(); ctx.moveTo(-4, -4.5); ctx.quadraticCurveTo(1, -6.5, 7, -4.5); ctx.stroke()
+    // highlight
+    ctx.strokeStyle = 'rgba(240,205,170,0.42)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-3, -2.2); ctx.lineTo(6, -3.4); ctx.stroke()
     ctx.restore()
   }
   boot(b.foot, true)
@@ -312,29 +320,42 @@ function drawTorso(ctx, pose) {
   const { bob, crouch, lean } = pose
   ctx.save()
   ctx.translate(lean * 0.4, 0)
-  const g = ctx.createLinearGradient(-10, -62 + bob, 12, -28 + bob + crouch)
+  const g = ctx.createLinearGradient(-10, -64 + bob, 14, -28 + bob + crouch)
   g.addColorStop(0, C.tunicLight); g.addColorStop(0.5, C.tunic); g.addColorStop(1, '#1a1629')
   ctx.beginPath()
-  ctx.moveTo(-9, -59 + bob)
-  ctx.quadraticCurveTo(3, -64 + bob, 11, -56 + bob)
-  ctx.quadraticCurveTo(14, -44 + bob, 11, -31 + bob + crouch)
-  ctx.lineTo(-9, -30 + bob + crouch)
-  ctx.quadraticCurveTo(-13, -45 + bob, -9, -59 + bob)
+  ctx.moveTo(-10, -60 + bob)
+  ctx.quadraticCurveTo(3, -66 + bob, 12, -58 + bob)
+  ctx.quadraticCurveTo(16, -45 + bob, 12, -31 + bob + crouch)
+  ctx.lineTo(-10, -30 + bob + crouch)
+  ctx.quadraticCurveTo(-14, -45 + bob, -10, -60 + bob)
   ctx.closePath()
-  ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = C.outline; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.stroke()
+  ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = C.outline; ctx.lineWidth = 2.8; ctx.lineJoin = 'round'; ctx.stroke()
   // chest plate / cloth fold
-  ctx.beginPath(); ctx.moveTo(0, -58 + bob); ctx.quadraticCurveTo(4, -48 + bob, 1, -38 + bob); ctx.strokeStyle = 'rgba(160,150,200,0.35)'; ctx.lineWidth = 2; ctx.stroke()
+  ctx.beginPath(); ctx.moveTo(-1, -59 + bob); ctx.quadraticCurveTo(4, -48 + bob, 0, -38 + bob); ctx.strokeStyle = 'rgba(160,150,200,0.35)'; ctx.lineWidth = 2; ctx.stroke()
+  ctx.beginPath(); ctx.moveTo(7, -56 + bob); ctx.quadraticCurveTo(9, -48 + bob, 7, -40 + bob); ctx.strokeStyle = 'rgba(20,14,30,0.35)'; ctx.lineWidth = 1.6; ctx.stroke()
+  // shoulder pauldron/clasp
+  ctx.beginPath(); ctx.moveTo(-8, -58 + bob); ctx.quadraticCurveTo(-2, -62 + bob, 8, -57 + bob); ctx.quadraticCurveTo(10, -53 + bob, 6, -50 + bob); ctx.quadraticCurveTo(-1, -54 + bob, -8, -52 + bob); ctx.closePath()
+  ctx.fillStyle = '#4a3550'; ctx.fill(); ctx.strokeStyle = C.outline; ctx.lineWidth = 1.8; ctx.stroke()
+  ctx.fillStyle = C.gold; ctx.beginPath(); ctx.arc(2, -56 + bob, 2.2, 0, TAU); ctx.fill(); ctx.strokeStyle = C.outline; ctx.lineWidth = 1.2; ctx.stroke()
   // belt
-  ctx.beginPath(); ctx.moveTo(-10, -36 + bob + crouch); ctx.lineTo(11, -35 + bob + crouch)
-  ctx.strokeStyle = C.outline; ctx.lineWidth = 7; ctx.lineCap = 'butt'; ctx.stroke()
-  ctx.strokeStyle = '#7a4a34'; ctx.lineWidth = 4; ctx.stroke()
+  ctx.beginPath(); ctx.moveTo(-11, -36 + bob + crouch); ctx.lineTo(12, -35 + bob + crouch)
+  ctx.strokeStyle = C.outline; ctx.lineWidth = 7.5; ctx.lineCap = 'butt'; ctx.stroke()
+  ctx.strokeStyle = '#7a4a34'; ctx.lineWidth = 4.2; ctx.stroke()
+  // pouch
+  ctx.fillStyle = '#5a3a30'; ctx.strokeStyle = C.outline; ctx.lineWidth = 1.6
+  ctx.beginPath(); roundRect(ctx, -12, -36 + bob + crouch, 7, 8, 2); ctx.fill(); ctx.stroke()
   // buckle
-  ctx.beginPath(); ctx.arc(3, -35.5 + bob + crouch, 3.1, 0, TAU); ctx.fillStyle = C.gold; ctx.fill(); ctx.strokeStyle = C.outline; ctx.lineWidth = 1.5; ctx.stroke()
+  ctx.beginPath(); ctx.arc(3, -35.5 + bob + crouch, 3.3, 0, TAU); ctx.fillStyle = C.gold; ctx.fill(); ctx.strokeStyle = C.outline; ctx.lineWidth = 1.5; ctx.stroke()
+  ctx.beginPath(); ctx.arc(3, -35.5 + bob + crouch, 1.2, 0, TAU); ctx.fillStyle = '#6a3f20'; ctx.fill()
   // collar / scarf knot
-  ctx.beginPath(); ctx.moveTo(-9, -59 + bob); ctx.quadraticCurveTo(2, -65 + bob, 11, -57 + bob)
-  ctx.strokeStyle = C.cloak; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.stroke()
+  ctx.beginPath(); ctx.moveTo(-9, -60 + bob); ctx.quadraticCurveTo(2, -67 + bob, 12, -58 + bob)
+  ctx.strokeStyle = C.cloak; ctx.lineWidth = 6.5; ctx.lineCap = 'round'; ctx.stroke()
   ctx.strokeStyle = C.outline; ctx.lineWidth = 1.4
-  ctx.beginPath(); ctx.moveTo(-9, -62 + bob); ctx.quadraticCurveTo(2, -67.5 + bob, 11, -60 + bob); ctx.stroke()
+  ctx.beginPath(); ctx.moveTo(-9, -63 + bob); ctx.quadraticCurveTo(2, -69.5 + bob, 12, -61 + bob); ctx.stroke()
+  // hanging scarf tails
+  ctx.strokeStyle = C.scarf; ctx.lineWidth = 3.2; ctx.lineCap = 'round'
+  ctx.beginPath(); ctx.moveTo(-6, -58 + bob); ctx.quadraticCurveTo(-10, -50 + bob, -8, -42 + bob); ctx.stroke()
+  ctx.beginPath(); ctx.moveTo(-3, -58 + bob); ctx.quadraticCurveTo(-5, -48 + bob, -2, -40 + bob); ctx.stroke()
   ctx.restore()
 }
 
