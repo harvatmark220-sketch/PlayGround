@@ -1078,6 +1078,7 @@ export class Game {
       S.geo += 150
       this.toast('Challenge defeated — +150 Geo', 'gold', '✦')
     }
+    this.refreshProgress()
     this.saveAtCheckpoint(true)
   }
 
@@ -1325,8 +1326,8 @@ export class Game {
     if (c.type === 'npc') {
       const n = c.item, def = NPC_DEFS[n.id] || { name:n.name || 'Traveller', title:n.title || 'Wanderer' }
       S.npcTalked[n.id] = true
-      if (n.quest) S.quests[n.quest] = { status:'active', progress: S.quests[n.quest]?.progress || 0 }
-      this.openLore({ title:`${def.name} — ${def.title}`, text:n.text || 'The stranger has no words left for the road ahead.' })
+      if (n.quest && !S.quests[n.quest]) S.quests[n.quest] = { status:'active', progress:0 }
+      this.openLore({ kicker:`${def.title} of Hollowmere`, title:`${def.name} — ${def.title}`, text:n.text || 'The stranger has no words left for the road ahead.' })
       this.refreshProgress(); saveState(S)
       return
     }
@@ -1338,11 +1339,11 @@ export class Game {
       const q = QUEST_DEFS.find(qd => qd.id === c.item.id)
       const info = questProgressInfo(S, q)
       const prog = info ? `${info.progress}/${info.goal}` : ''
-      S.quests[c.item.id] = { status: info && info.done ? 'complete' : 'active', progress: info ? info.progress : (S.quests[c.item.id]?.progress || 0) }
+      S.quests[c.item.id] = { ...(S.quests[c.item.id] || {}), status: info && info.done ? 'complete' : 'active', progress: info ? info.progress : (S.quests[c.item.id]?.progress || 0) }
       const baseText = c.item.text || q?.desc || 'A new purpose waits along the road.'
       let text = baseText
       if (info) text += info.done ? (info.reward > 0 ? ` — Complete (+${info.reward} Geo)` : ' — Complete') : ` — ${prog}`
-      this.openLore({ title:q?.name || c.item.name || 'Quest', text })
+      this.openLore({ kicker:'A Purpose Remembered', title:q?.name || c.item.name || 'Quest', text })
       this.refreshProgress(); saveState(S)
       return
     }
@@ -1474,6 +1475,7 @@ export class Game {
     this.invReturn = from
     if (from === 'pause') $('pause-screen').classList.add('hidden')
     else { this.mode = 'inventory'; this.input.enabled = false; this.input.clear() }
+    this.refreshProgress()
     $('inventory-screen').classList.remove('hidden')
     $('touch-ui').classList.remove('active')
     this.renderInventory()
@@ -1495,13 +1497,15 @@ export class Game {
       if (S.equippedRelics.length >= (S.relicSlots || MAX_RELIC_SLOTS)) { this.toast('No free relic slots', 'danger', '✕'); return }
       S.equippedRelics.push(id)
     }
+    saveState(S)
     this.renderInventory()
     this.audio.sfx('uiClick')
   }
   renderInventory() {
     const S = this.state
-    const eq = $('inv-equipped'), own = $('inv-owned'), jr = $('inv-journal'), qs = $('inv-quests'), note = $('inv-note')
+    const eq = $('inv-equipped'), own = $('inv-owned'), jr = $('inv-journal'), qs = $('inv-quests'), note = $('inv-note'), sub = $('inv-sub')
     if (!eq) return
+    if (sub) sub.textContent = `Equip up to ${S.relicSlots || MAX_RELIC_SLOTS} relics. Bonuses apply immediately.`
     const eqIds = S.equippedRelics || []
     eq.innerHTML = eqIds.length ? eqIds.map(id => { const r=RELIC_BY_ID[id]; if(!r) return ''; return `<div class="inv-item"><div><b>${r.name}</b><p>${r.desc}</p></div><button class="btn" data-uneq="${id}">Unequip</button></div>` }).join('') : `<div class="inv-empty">No relics equipped.</div>`
     const owned = Object.keys(S.inventoryRelics || {}).filter(id => RELIC_BY_ID[id])
@@ -1718,6 +1722,8 @@ export class Game {
     }
     const note = $('shop-note')
     if (note) note.textContent = `Geo: ${S.geo} · Wares: ${Object.keys(S.shopBought || {}).length}/${stock.length} bought`
+    const sub = $('shop-sub')
+    if (sub) sub.textContent = `${stock.length} wares · Geo: ${S.geo}`
   }
 
   buyShopItem(id) {
@@ -1746,7 +1752,7 @@ export class Game {
   openLore(pk) {
     this.dialogueOpen = true
     this.input.enabled = false; this.input.clear()
-    $('lore-kicker').textContent = 'Tablet of the Forgotten'
+    $('lore-kicker').textContent = pk.kicker || 'Tablet of the Forgotten'
     $('lore-title').textContent = pk.title || 'A Forgotten Tablet'
     $('lore-text').textContent = pk.text || ''
     $('lore-screen').classList.remove('hidden')
