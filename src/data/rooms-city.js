@@ -87,6 +87,7 @@ export const city = {
     breakables: [BREAK(1882, 220, 38, 'break_a3', 'seal', 145)],
     benches: [BENCH('cathedral', 210, 'Cathedral Nave')],
     pickups: [
+      PICK('ability_veil', 'ability', 1810, 286, { ability: 'shadow', name: 'Shade Veil', text: 'Spend 25 soul to wrap yourself in shade and pass unharmed for a breath. Press V or tap VEIL.' }),
       PICK('lore_a3', 'lore', 330, 598, { title: 'Cathedral of Tides', text: 'The faithful once believed the rain was the kingdom weeping for its king. The king, for his part, believed it was simply raining.' }),
     ],
     loot: [

@@ -46,6 +46,7 @@ export const forest = {
     hazards: [PIT(360, 240, 'thorns'), PIT(1300, 230, 'thorns'), SPIKE(790, 80, GROUND_Y)],
     pickups: [
       PICK('lore_f2', 'lore', 200, 598, { title: 'Thornvine Ascent', text: 'The briars only bite what runs. Walk softly, and they merely whisper.' }),
+      PICK('ability_quake', 'ability', 890, 386, { ability: 'slam', name: 'Earthshatter', text: 'Slam down from the air to break weakened ground and stagger foes. Press Down + Jump in mid-air.' }),
     ],
     loot: [
       { id: 'geo_f2_a', x: 1130, y: 313, amount: 24 },

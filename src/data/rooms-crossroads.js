@@ -81,6 +81,7 @@ export const crossroads = {
     hazards: [PIT(430, 170, 'acid'), PIT(1070, 150, 'acid')],
     pickups: [
       PICK('vessel_c3', 'vessel', 135, 306, { name: 'Vessel Shard', text: 'A sliver of a forgotten dream. Your soul-vessel grows.' }),
+      PICK('ability_cling', 'ability', 1340, 496, { ability: 'wallJump', name: 'Clingstep', text: 'Slide down walls and leap from them. Press Jump against a wall in mid-air.' }),
       PICK('lore_c3', 'lore', 720, 598, { title: 'The Old Well', text: 'The water below is not water. It is the memory of rain, pooled and waiting.' }),
     ],
     loot: [

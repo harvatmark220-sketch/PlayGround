@@ -2,7 +2,7 @@
 import { Input } from './input.js'
 import { AudioEngine } from './audio.js'
 import { Player, PW, PH, SOUL_COST } from './player.js'
-import { ROOMS, ROOM_ORDER, BIOMES, START_ROOM, createNewState, saveState, loadState, clearSave, progressOf, exitAt, biomeOf, RELIC_CATALOG, RELIC_BY_ID, MAX_RELIC_SLOTS, NPC_DEFS, SHOP_ITEMS, QUEST_DEFS, ENEMY_INFO } from './world.js'
+import { ROOMS, ROOM_ORDER, BIOMES, START_ROOM, createNewState, saveState, loadState, clearSave, progressOf, exitAt, biomeOf, RELIC_CATALOG, RELIC_BY_ID, MAX_RELIC_SLOTS, NPC_DEFS, SHOP_ITEMS, QUEST_DEFS, ENEMY_INFO, ABILITY_INFO } from './world.js'
 import { drawBackground, getRoomLayer, drawRoomLayer, clearLayerCache, drawGate, drawBreakable, drawLever, drawBenchDynamic, drawPickup, drawGeo, drawShots, drawAttacks, loadImage } from './render.js'
 import { drawWeather, drawWorldAtmosphere, drawParticles, drawPlayerAuras, drawHUD, drawOverlay, drawMap, statsHTML } from './ui.js'
 import { GROUND_Y } from './data/builders.js'
@@ -11,6 +11,7 @@ import { createEnemy, updateEnemies, resolveEnemyContact, enemyRect, hurtEnemy, 
 import { clamp, lerp, rand, TAU, fmtTime, rgba, glow, roundRect } from './utils.js'
 
 const QUEST_REWARDS = { q_cartographer: 50, q_relics: 50, q_stations: 50, q_journal: 50 }
+const bossJournalKey = b => (b.flag === 'boss_sentinel' ? 'sentinel' : b.type)
 
 function questProgressInfo(S, qd) {
   if (!qd || !S) return null
@@ -30,11 +31,8 @@ function questProgressInfo(S, qd) {
       break
     }
     case 'q_relics': {
-      let n = 0
-      for (const id of Object.keys(S.inventoryRelics || {})) n++
-      for (const room of Object.values(ROOMS || {})) for (const p of (room.pickups || [])) {
-        if (p.kind === 'relic' && (S.collected?.[p.id] || S.flags?.['pickup_' + p.id])) n++
-      }
+      const owned = Object.keys(S.inventoryRelics || {}).filter(id => RELIC_BY_ID[id])
+      const n = owned.length
       out.progress = n; out.goal = 3; out.done = n >= 3
       break
     }
@@ -143,7 +141,7 @@ export class Game {
     this.resize()
     window.addEventListener('resize', () => this.resize())
     window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 120))
-    window.addEventListener('pointerdown', () => this.unlockAudio(), { passive: true })
+    window.addEventListener('pointerdown', () => this.unlockAudio(), { passive: true, capture: true })
     window.addEventListener('keydown', e => this.onGlobalKey(e))
 
     // Preload backgrounds
@@ -284,7 +282,7 @@ export class Game {
     this.dialogueOpen = false
     document.body.classList.remove('in-game')
     $('title-screen').classList.remove('hidden')
-    for (const id of ['pause-screen', 'map-screen', 'lore-screen', 'controls-screen', 'settings-screen', 'inventory-screen', 'ending-screen']) $(id).classList.add('hidden')
+    for (const id of ['pause-screen', 'map-screen', 'lore-screen', 'controls-screen', 'settings-screen', 'inventory-screen', 'ending-screen', 'travel-screen', 'shop-screen']) $(id).classList.add('hidden')
     $('btn-pause').classList.add('hidden'); $('btn-map').classList.add('hidden'); const bi=$('btn-inv'); if(bi) bi.classList.add('hidden')
     $('touch-ui').classList.remove('active')
     const save = loadState()
@@ -324,7 +322,7 @@ export class Game {
     document.body.classList.add('in-game')
     if (this.touch) document.body.classList.add('touch')
     $('title-screen').classList.add('hidden')
-    for (const id of ['pause-screen', 'map-screen', 'lore-screen', 'controls-screen', 'settings-screen', 'inventory-screen', 'ending-screen']) $(id).classList.add('hidden')
+    for (const id of ['pause-screen', 'map-screen', 'lore-screen', 'controls-screen', 'settings-screen', 'inventory-screen', 'ending-screen', 'travel-screen', 'shop-screen']) $(id).classList.add('hidden')
     $('btn-pause').classList.remove('hidden'); $('btn-map').classList.remove('hidden'); const bi=$('btn-inv'); if(bi) bi.classList.remove('hidden')
     $('touch-ui').classList.toggle('active', true)
     const S = this.state
@@ -350,6 +348,7 @@ export class Game {
     this.room = room
     this.biome = biomeOf(room)
     S.roomId = id; S.visited[id] = true
+    S.x = entry.x; S.feet = entry.feet; S.facing = entry.facing ?? 1
     this.exitLock = null; this.exitGrace = 0
     this.player.placeAt(entry.x, entry.feet, entry.facing ?? 1)
     this.player.restT = 0; this.player.state = 'idle'
@@ -586,6 +585,9 @@ export class Game {
     }
     // safety net if Wren falls out of the world
     if (p.y > 820 && p.state !== 'dead') p.hazardHit('void', this)
+
+    // keep persistent position in sync so Continue resumes where Wren stands
+    S.x = p.x; S.feet = p.feet; S.facing = p.facing
 
     this.updateCamera(dt, snap)
   }
@@ -908,7 +910,8 @@ export class Game {
     } else {
       S.deathEcho = null
     }
-    saveState(S)
+    // save a respawn-safe snapshot at the checkpoint, keeping the recoverable echo
+    this.saveAtCheckpoint(true)
     this.burst(this.player.cx, this.player.cy, { count: 26, kind: 'spark', colors: ['#ffd9a0', '#9fe8ff', '#ffffff', '#7de7ff'], speed: 420, size: 3, life: 0.9, gravity: 180 })
     this.burst(this.player.cx, this.player.cy, { count: 10, kind: 'feather', colors: ['#3aa7ad', '#1f5f72', '#8fded6'], speed: 300, life: 1.0, gravity: 220 })
   }
@@ -997,6 +1000,7 @@ export class Game {
     this.burst(br.x + br.w / 2, br.y + br.h / 2, { count: 16, kind: 'spark', colors: c, speed: 420, size: 2.6, life: 0.5 })
     this.burst(br.x + br.w / 2, br.y + br.h / 2, { count: 1, kind: 'ring', color: c[0], size: 70, life: 0.4, width: 5 })
     this.buildSolids()
+    saveState(S)
   }
 
   // ── Enemies & bosses: rewards, drops ──────────────────────────────────────
@@ -1020,15 +1024,28 @@ export class Game {
   }
 
   onBossStart(b) {
+    const S = this.state
+    const jk = bossJournalKey(b)
+    if (S) {
+      if (!S.journalSeen) S.journalSeen = {}
+      const j = S.journalSeen[jk] || (S.journalSeen[jk] = { seen: 0, defeated: 0 })
+      j.seen = Math.max(j.seen || 0, 1)
+    }
     this.arenaActive = true; this.arenaL = b.arenaL; this.arenaR = b.arenaR
     this.titleT = 0
     this.audio.setTrack('boss')
     this.sfx('bossRoar'); this.shake(10)
-    this.toast(b.type === 'matriarch' ? 'The grove stirs…' : b.type === 'warden' ? 'The prism hums with old light…' : 'The shadow of the crown awakens…', 'danger', '☠')
+    const msg = b.flag === 'boss_sentinel' ? 'The trial guardian rises to meet you…' : b.type === 'matriarch' ? 'The grove stirs…' : b.type === 'warden' ? 'The prism hums with old light…' : 'The shadow of the crown awakens…'
+    this.toast(msg, 'danger', '☠')
   }
 
   onBossDefeated(b) {
     const S = this.state
+    const jk = bossJournalKey(b)
+    if (!S.journalSeen) S.journalSeen = {}
+    const jj = S.journalSeen[jk] || (S.journalSeen[jk] = { seen: 0, defeated: 0 })
+    jj.seen = Math.max(jj.seen || 0, 1)
+    jj.defeated = (jj.defeated || 0) + 1
     S.flags[b.flag] = true
     // only set the type-flag for the canonical boss of that type
     if (b.flag === 'boss_' + b.type) S.flags['boss_' + b.type] = true
@@ -1190,6 +1207,16 @@ export class Game {
       this.burst(pk.x, pk.y, { count: 28, kind: 'dot', colors: ['#ffe4a8', '#fff6da', '#ffd27a', '#ffffff'], speed: 280, size: 4, life: 0.9 })
       this.burst(pk.x, pk.y, { count: 1, kind: 'ring', color: '#ffe4a8', size: 84, life: 0.5, width: 5 })
       this.addParticle({ kind: 'text', text: pk.name || 'Relic', x: pk.x, y: pk.y - 34, vx: 0, vy: -26, life: 1.1, size: 17, color: '#ffe6b0' })
+    } else if (pk.kind === 'ability') {
+      const ab = pk.ability || 'blast'
+      S.abilities[ab] = true
+      const info = ABILITY_INFO[ab] || { name: pk.name || 'Ability', desc: pk.text || '' }
+      this.sfx('sigil')
+      this.shake(5)
+      this.toast(`${info.name} unlocked — ${pk.text || info.desc}`, 'ability', '✦')
+      this.burst(pk.x, pk.y, { count: 30, kind: 'spark', colors: ['#9fe8ff', '#dffaff', '#ffffff', '#b79dff'], speed: 320, size: 3, life: 0.9 })
+      this.burst(pk.x, pk.y, { count: 1, kind: 'ring', color: '#9fe8ff', size: 96, life: 0.55, width: 5 })
+      this.addParticle({ kind: 'text', text: info.name, x: pk.x, y: pk.y - 34, vx: 0, vy: -26, life: 1.2, size: 17, color: '#d7f6ff' })
     } else if (pk.kind === 'vessel') {
       S.soulMax += 25; S.soul = S.soulMax
       this.sfx('sigil')
@@ -1204,6 +1231,7 @@ export class Game {
       this.burst(pk.x, pk.y, { count: 1, kind: 'ring', color: '#fff3d6', size: 90, life: 0.55, width: 5 })
     }
     this.refreshProgress()
+    saveState(S)
   }
 
   // ── Gates, levers and benches ──────────────────────────────────────────────
@@ -1246,7 +1274,11 @@ export class Game {
       for (const [type, list, verb] of generic) {
         for (const item of list) {
           if (Math.abs(p.cx - item.x) < 82 && Math.abs(p.feet - (item.y || GROUND_Y)) < 58) {
-            choice = { type, item, label: `${verb} ${item.name || item.title || (type === 'station' ? 'Waystation' : 'Echo')}` }
+            let label = `${verb} ${item.name || item.title || (type === 'station' ? 'Waystation' : 'Echo')}`
+            if (type === 'station' && S.fastTravelUnlocked && S.fastTravelUnlocked[item.id]) {
+              label = `Travel from ${item.name || 'Waystation'}`
+            }
+            choice = { type, item, label }
             break
           }
         }
@@ -1315,16 +1347,16 @@ export class Game {
       return
     }
     if (c.type === 'station') {
-      if (S.fastTravelUnlocked[c.item.id]) {
-        this.toast(`${c.item.name || 'Waystation'} is already bound`, 'ability', '⌖')
-        return
+      if (!S.fastTravelUnlocked[c.item.id]) {
+        S.fastTravelUnlocked[c.item.id] = true
+        S.flags[c.item.id] = true
+        S.x = p.x; S.feet = p.feet; S.facing = p.facing
+        this.sfx('sigil'); this.shake(5)
+        this.toast(`${c.item.name || 'Waystation'} bound — fast travel unlocked`, 'ability', '⌖')
+        this.burst(c.item.x, c.item.y - 40, { count:20, kind:'spark', colors:['#9fe8ff','#dffaff','#ffffff'], speed:220, size:3, life:.7 })
+        this.refreshProgress(); saveState(S)
       }
-      S.fastTravelUnlocked[c.item.id] = true
-      S.flags[c.item.id] = true
-      this.sfx('sigil'); this.shake(5)
-      this.toast(`${c.item.name || 'Waystation'} bound — fast travel unlocked`, 'ability', '⌖')
-      this.burst(c.item.x, c.item.y - 40, { count:20, kind:'spark', colors:['#9fe8ff','#dffaff','#ffffff'], speed:220, size:3, life:.7 })
-      this.refreshProgress(); saveState(S)
+      this.openTravel(c.item, c.roomId || this.room.id)
       return
     }
     if (c.type === 'echo') {
@@ -1351,6 +1383,7 @@ export class Game {
     this.prompt = null; this.promptAction = null
     this.buildSolids()
     this.refreshProgress()
+    saveState(S)
   }
 
   // ── Room transitions, death & respawn ──────────────────────────────────────
@@ -1366,7 +1399,9 @@ export class Game {
         this.exitLock = px < rw * 0.5 ? 'left' : 'right'
         this.exitGrace = 0.16
         this.view.camX = this.camTargetX()
+        S.x = this.player.x; S.feet = this.player.feet; S.facing = this.player.facing
         this.refreshProgress()
+        saveState(S)
       },
     }
   }
@@ -1546,6 +1581,96 @@ export class Game {
     })
   }
 
+  // ── Fast travel (waystation network) ──────────────────────────────────────
+  allStations() {
+    const out = []
+    for (const id of ROOM_ORDER) {
+      const room = ROOMS[id]
+      for (const st of (room.stations || [])) out.push({ ...st, roomId: id, roomName: room.name, biome: room.biome })
+    }
+    return out
+  }
+
+  openTravel(currentStation, currentRoomId) {
+    const S = this.state
+    this._travelCurrent = { stationId: currentStation?.id || null, roomId: currentRoomId || this.room.id }
+    this.dialogueOpen = true
+    this.input.enabled = false; this.input.clear()
+    const list = this.allStations().filter(st => S.fastTravelUnlocked?.[st.id] || st.id === currentStation?.id)
+    $('travel-title').textContent = currentStation?.name || 'Waystations'
+    $('travel-sub').textContent = `Travel between bound waystations. Geo: ${S.geo}`
+    const boundCount = this.allStations().filter(st => S.fastTravelUnlocked?.[st.id]).length
+    $('travel-note').textContent = `${boundCount} bound · ${this.allStations().length - boundCount} undiscovered`
+    const el = $('travel-list')
+    if (el) {
+      el.innerHTML = ''
+      for (const st of list) {
+        const isCurrent = st.roomId === (currentRoomId || this.room.id)
+        const bound = !!S.fastTravelUnlocked?.[st.id]
+        const row = document.createElement('div')
+        row.className = 'inv-item' + (isCurrent ? ' is-current' : '')
+        const info = document.createElement('div')
+        const b = document.createElement('b'); b.textContent = st.name
+        const p = document.createElement('p'); p.textContent = isCurrent ? 'You are here.' : (bound ? `Bound waystation — ${st.roomName}` : 'Binding this waystation…')
+        info.appendChild(b); info.appendChild(p)
+        const btn = document.createElement('button')
+        btn.className = 'btn'
+        if (isCurrent) { btn.textContent = 'Here'; btn.disabled = true }
+        else if (bound) { btn.textContent = 'Travel'; btn.dataset.travel = st.roomId }
+        else { btn.textContent = 'Sealed'; btn.disabled = true }
+        row.appendChild(info); row.appendChild(btn)
+        el.appendChild(row)
+      }
+    }
+    $('travel-screen').classList.remove('hidden')
+    $('touch-ui').classList.remove('active')
+    this.prompt = null; this.promptAction = null
+    this.audio.sfx('uiClick')
+  }
+
+  closeTravel() {
+    if ($('travel-screen').classList.contains('hidden')) return
+    $('travel-screen').classList.add('hidden')
+    this.dialogueOpen = false
+    if (this.mode === 'playing') {
+      this.input.enabled = true; this.input.clear()
+      $('touch-ui').classList.add('active')
+      this.lastT = performance.now(); this.acc = 0
+    }
+    this.audio.sfx('uiBack')
+  }
+
+  travelTo(roomId) {
+    const S = this.state
+    const room = ROOMS[roomId]
+    const st = (room && room.stations || []).find(s => S.fastTravelUnlocked?.[s.id])
+    if (!room || !st) { this.toast('That waystation is not bound', 'danger', '✕'); return }
+    $('travel-screen').classList.add('hidden')
+    this.dialogueOpen = false
+    this.mode = 'playing'
+    this.input.enabled = false; this.input.clear()
+    this.prompt = null; this.promptAction = null
+    this.audio.sfx('travel')
+    this.burst(this.player.cx, this.player.cy, { count: 22, kind: 'spark', colors: ['#9fe8ff', '#dffaff', '#ffffff', '#b79dff'], speed: 320, size: 3, life: 0.7 })
+    this.fade = {
+      a: 0, t: 0, dur: 0.34, phase: 'out',
+      cb: () => {
+        this.loadRoom(roomId, { x: st.x - this.player.w / 2, feet: st.y, facing: 1 }, { silent: false })
+        this.exitLock = null; this.exitGrace = 0.3
+        this.view.camX = this.camTargetX()
+        this.titleT = 3.4
+        this.player.invuln = 0.8
+        this.burst(st.x, st.y - 40, { count: 26, kind: 'spark', colors: ['#9fe8ff', '#dffaff', '#ffffff'], speed: 300, size: 3, life: 0.8 })
+        this.toast(`Arrived at ${st.name}`, 'ability', '⌖')
+        this.audio.sfx('sigil')
+        this.input.enabled = true; this.input.clear()
+        $('touch-ui').classList.add('active')
+        this.lastT = performance.now(); this.acc = 0
+        saveState(S)
+      },
+    }
+  }
+
   openShop(shopItem) {
     const S = this.state
     this._shopStock = (shopItem.items && shopItem.items.length) ? shopItem.items : SHOP_ITEMS
@@ -1564,6 +1689,7 @@ export class Game {
     this.dialogueOpen = false
     if (this.mode === 'playing') {
       this.input.enabled = true; this.input.clear()
+      $('touch-ui').classList.add('active')
       this.lastT = performance.now(); this.acc = 0
     }
     this.audio.sfx('uiBack')
@@ -1662,7 +1788,7 @@ export class Game {
     document.body.classList.remove('in-game')
     $('touch-ui').classList.remove('active')
     $('btn-pause').classList.add('hidden'); $('btn-map').classList.add('hidden')
-    for (const id of ['pause-screen', 'map-screen', 'lore-screen', 'controls-screen']) $(id).classList.add('hidden')
+    for (const id of ['pause-screen', 'map-screen', 'lore-screen', 'controls-screen', 'travel-screen', 'shop-screen']) $(id).classList.add('hidden')
     this.refreshProgress()
     $('ending-text').textContent = 'The Echo of the Hollow Crown folds back into the dark like a tide withdrawing. Above, in the rain-washed city and the root-bound hollows, every lantern Wren lit still burns — small, stubborn, unbroken. The Sunken Crown is only a story now. Let it rest.'
     $('ending-stats').innerHTML = statsHTML(this) +
@@ -1758,6 +1884,8 @@ export class Game {
     on('btn-shop-close', () => this.closeShop())
     on('btn-pause-title', () => this.returnToTitle())
     on('btn-map-close', () => this.closeMap())
+    on('btn-map-reset', () => { if (this.__mapView) { this.__mapView.ox = 0; this.__mapView.oy = 0; this.__mapView.scale = 1 } drawMap(this.mapCanvas, this); this.audio.sfx('uiClick') })
+    on('btn-travel-close', () => this.closeTravel())
     on('btn-ending-close', () => this.returnToTitle())
     const lore = $('lore-screen')
     if (lore) lore.addEventListener('click', e => { if (e.target === lore) this.closeLore() })
@@ -1769,6 +1897,14 @@ export class Game {
     })
     const shopScreen = $('shop-screen')
     if (shopScreen) shopScreen.addEventListener('click', e => { if (e.target === shopScreen) this.closeShop() })
+    const travelList = $('travel-list')
+    if (travelList) travelList.addEventListener('click', e => {
+      const btn = e.target.closest('button')
+      if (!btn || !btn.dataset.travel) return
+      this.travelTo(btn.dataset.travel)
+    })
+    const travelScreen = $('travel-screen')
+    if (travelScreen) travelScreen.addEventListener('click', e => { if (e.target === travelScreen) this.closeTravel() })
     // clicking the dim backdrop of controls closes from title, not pause
     const ctrl = $('controls-screen')
     if (ctrl) ctrl.addEventListener('click', e => { if (e.target === ctrl && this.controlsReturn === 'title') this.closeControls() })
@@ -1819,6 +1955,16 @@ export class Game {
     const settingsOpen = !$('settings-screen').classList.contains('hidden')
     const invOpen = !$('inventory-screen').classList.contains('hidden')
     const loreOpen = !$('lore-screen').classList.contains('hidden')
+    const travelOpen = !$('travel-screen').classList.contains('hidden')
+    const shopOpen = !$('shop-screen').classList.contains('hidden')
+    if (travelOpen) {
+      if (e.code === 'Escape' || e.code === 'Enter') { e.preventDefault(); this.closeTravel() }
+      return
+    }
+    if (shopOpen) {
+      if (e.code === 'Escape' || e.code === 'Enter') { e.preventDefault(); this.closeShop() }
+      return
+    }
     if (controlsOpen) {
       if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); this.closeControls() }
       return

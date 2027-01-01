@@ -91,10 +91,10 @@
           <div class="control-group">
             <h3>Touch</h3>
             <ul>
-              <li><span>Move</span> Left pad &amp; arrows</li>
+              <li><span>Move</span> Drag the virtual joystick</li>
               <li><span>Jump / Attack</span> Large right buttons</li>
-              <li><span>Dash / Focus</span> Upper action buttons</li>
-              <li><span>Blast / Veil</span> <kbd>BLAST</kbd> / <kbd>VEIL</kbd> (when unlocked)</li>
+              <li><span>Dash / Focus</span> <kbd>DASH</kbd> / <kbd>FOCUS</kbd></li>
+              <li><span>Blast / Veil</span> <kbd>BLAST</kbd> / <kbd>VEIL</kbd> (once found)</li>
               <li><span>Rest / Use</span> <kbd>USE</kbd> near lantern, lever, NPC, shop or station</li>
               <li><span>Map / Inventory / Pause</span> Top-right buttons</li>
             </ul>
@@ -216,6 +216,25 @@
       </div>
     </section>
 
+    <!-- Fast travel -->
+    <section id="travel-screen" class="screen modal-screen hidden">
+      <div class="panel inventory-panel travel-panel">
+        <div class="panel-kicker">Wayfarer's Network</div>
+        <h2 class="panel-title" id="travel-title">Waystations</h2>
+        <p class="settings-sub" id="travel-sub">Choose a bound waystation to travel to.</p>
+        <div class="inventory-grid">
+          <div>
+            <h3 class="inv-h">Bound Waystations</h3>
+            <div id="travel-list" class="inv-list"></div>
+          </div>
+        </div>
+        <div class="settings-footer">
+          <div class="settings-note" id="travel-note"></div>
+          <button id="btn-travel-close" class="btn btn-primary">Close</button>
+        </div>
+      </div>
+    </section>
+
     <!-- Map -->
     <section id="map-screen" class="screen modal-screen hidden">
       <div class="panel map-panel">
@@ -230,10 +249,17 @@
         <div class="map-legend">
           <span><i class="lg current"></i> You are here</span>
           <span><i class="lg visited"></i> Explored</span>
-          <span><i class="lg boss"></i> Echo / Relic</span>
-          <span class="map-hint">M / Tab / Esc to close</span>
+          <span><i class="lg boss"></i> Echo</span>
+          <span><i class="lg bench"></i> Lantern</span>
+          <span><i class="lg shop"></i> Shop</span>
+          <span><i class="lg station"></i> Waystation</span>
+          <span><i class="lg star"></i> Your mark</span>
+          <span class="map-hint">Wheel: zoom · Drag: pan · Click a room: mark ★ · M / Tab / Esc: close</span>
         </div>
-        <button id="btn-map-close" class="btn btn-primary">Close Map</button>
+        <div class="map-actions">
+          <button id="btn-map-reset" class="btn btn-ghost">Reset View</button>
+          <button id="btn-map-close" class="btn btn-primary">Close Map</button>
+        </div>
       </div>
     </section>
 
