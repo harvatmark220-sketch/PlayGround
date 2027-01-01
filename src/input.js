@@ -8,6 +8,8 @@ const KEYMAP = {
   KeyJ: 'attack', KeyX: 'attack',
   KeyK: 'dash', KeyC: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash',
   KeyF: 'heal', KeyQ: 'heal',
+  KeyL: 'blast', KeyR: 'blast',
+  KeyV: 'shadow',
   KeyE: 'interact',
   KeyM: 'map', Tab: 'map',
   KeyI: 'inventory',
@@ -112,6 +114,8 @@ export class Input {
       jump: this.down('jump'), jumpPressed: this.pressed('jump'),
       attackPressed: this.pressed('attack'), attackHeld: this.down('attack'),
       dashPressed: this.pressed('dash'),
+      blastPressed: this.pressed('blast'),
+      shadowPressed: this.pressed('shadow'),
       heal: this.down('heal'), healPressed: this.pressed('heal'),
       interactPressed: this.pressed('interact'),
     }

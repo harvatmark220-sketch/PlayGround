@@ -31,6 +31,11 @@ export class Player {
     this.moveAxis = 0; this.downHeld = false
     this.afterimageT = 0; this.dustT = 0
     this.landSquash = 0; this.landT = 0
+    // new abilities
+    this.onWall = 0; this.wallDir = 0; this.wallJumpLock = 0
+    this.slamT = 0; this.slamImpact = 0
+    this.shadowT = 0; this.shadowCD = 0
+    this.blastCD = 0
   }
 
   get rect() { return { x: this.x, y: this.y, w: this.w, h: this.h } }
@@ -161,10 +166,19 @@ export class Player {
     // ── Horizontal movement ──────────────────────────────────────────────────
     const attacking = this.attackT > 0
     const speedMul = (attacking && this.onGround ? 0.52 : 1) * (bonus.speed || 1)
-    if (axis !== 0 && !attacking) this.facing = axis
+    if (this.wallJumpLock > 0) this.wallJumpLock -= dt
+    if (this.shadowCD > 0) this.shadowCD -= dt
+    if (this.blastCD > 0) this.blastCD -= dt
+    if (this.shadowT > 0) {
+      this.shadowT -= dt
+      if (this.shadowT <= 0) { this.shadowT = 0; this.invuln = Math.min(this.invuln, 0.15) }
+      else { this.invuln = Math.max(this.invuln, 0.06) }
+    }
+    if (axis !== 0 && !attacking && this.wallJumpLock <= 0) this.facing = axis
     if (axis !== 0) {
-      const accel = this.onGround ? 3900 : 2600
-      this.vx = approach(this.vx, axis * RUN_SPEED * speedMul, accel * dt)
+      const accel = this.onGround ? 3900 : (this.wallJumpLock > 0 ? 1200 : 2600)
+      const maxSp = RUN_SPEED * speedMul * (this.shadowT > 0 ? 1.18 : 1)
+      this.vx = approach(this.vx, axis * maxSp, accel * dt)
     } else {
       this.vx = approach(this.vx, 0, (this.onGround ? 4200 : 900) * dt)
     }
@@ -174,24 +188,52 @@ export class Player {
     else if (this.coyote > 0) this.coyote -= dt
 
     if (input.jumpPressed) this.jumpBuffer = 0.14
-    if (this.jumpBuffer > 0) {
+    // Ground slam: Down + Jump in air
+    if (A.slam && input.jumpPressed && input.down && !this.onGround && this.coyote <= 0 && this.dashT <= 0) {
+      this.slamT = 0.45; this.vy = 980; this.vx *= 0.25; this.jumpBuffer = 0; this.attackT = 0; this.healing = false
+      game.onSlamStart && game.onSlamStart()
+    }
+    if (this.jumpBuffer > 0 && this.slamT <= 0) {
       if (this.onGround || this.coyote > 0) {
-        this.vy = JUMP_V; this.onGround = false; this.coyote = 0; this.jumpBuffer = 0; this.jumpCut = false
+        this.vy = JUMP_V * (bonus.jump || 1); this.onGround = false; this.coyote = 0; this.jumpBuffer = 0; this.jumpCut = false
         game.onJump(false)
+      } else if (A.wallJump && this.onWall !== 0) {
+        // wall jump
+        this.vy = JUMP_V * 0.96 * (bonus.jump || 1); this.vx = -this.onWall * 360; this.facing = -this.onWall
+        this.wallJumpLock = 0.12; this.jumpBuffer = 0; this.jumpCut = false; this.onWall = 0
+        game.onJump(false); game.onWallJump && game.onWallJump()
       } else if (this.jumpsLeft > 0 && A.doubleJump) {
-        this.jumpsLeft--; this.vy = DJUMP_V; this.jumpBuffer = 0; this.jumpCut = false
+        this.jumpsLeft--; this.vy = DJUMP_V * (bonus.jump || 1); this.jumpBuffer = 0; this.jumpCut = false
         game.onJump(true)
       }
     }
     // variable jump height: releasing jump early trims upward velocity once
-    if (!input.jump && this.jumpHeldPrev && !this.jumpCut && this.vy < -260) { this.vy *= 0.54; this.jumpCut = true }
+    if (!input.jump && this.jumpHeldPrev && !this.jumpCut && this.vy < -260 && this.slamT <= 0) { this.vy *= 0.54; this.jumpCut = true }
     this.jumpHeldPrev = input.jump
     const lowGrav = input.jump && this.vy < 0 ? 0.84 : 1
+
+    // ── Spirit Blast ─────────────────────────────────────────────────────────
+    if (input.blastPressed && A.blast && this.blastCD <= 0 && S.soul >= 20 && !this.healing && this.slamT <= 0) {
+      S.soul = Math.max(0, S.soul - 20)
+      this.blastCD = 0.55
+      const dir = this.facing || 1
+      game.spawnSpiritBlast(this.cx + dir * 24, this.cy - 10, dir)
+      game.sfx && game.sfx('blast')
+    }
+    // ── Shadow Veil ──────────────────────────────────────────────────────────
+    if (input.shadowPressed && A.shadow && this.shadowCD <= 0 && S.soul >= 25 && !this.healing) {
+      S.soul = Math.max(0, S.soul - 25)
+      this.shadowT = 1.2
+      this.shadowCD = 2.8
+      this.invuln = Math.max(this.invuln, 1.2)
+      game.sfx && game.sfx('shadow')
+      game.burst && game.burst(this.cx, this.cy, { count: 14, kind:'dot', colors:['#b89cff','#6e58a8','#ffffff'], speed:180, size:3, life:0.5 })
+    }
 
     // ── Attack (three-hit nail combo; early presses chain smoothly) ─────────────
     if (input.attackPressed) this.attackBuffer = 0.15
     const earlyChain = this.attackT > 0 && this.attackT < this.attackDur * 0.34 && this.attackCombo < 2 && !this.attackDown
-    if (this.attackBuffer > 0 && (this.attackT <= 0 || earlyChain)) {
+    if (this.attackBuffer > 0 && (this.attackT <= 0 || earlyChain) && this.slamT <= 0) {
       if (this.attackT > 0) this.attackCombo = Math.min(2, this.attackCombo + 1)
       else if (this.attackDown) this.attackCombo = 0
       else this.attackCombo = this.comboWindow > 0 ? (this.attackCombo + 1) % 3 : 0
@@ -208,9 +250,34 @@ export class Player {
     }
 
     // ── Gravity & integration ────────────────────────────────────────────────
-    this.vy = Math.min(this.vy + GRAVITY * lowGrav * dt, 1180)
+    if (this.slamT > 0) {
+      this.slamT -= dt
+      this.vy = Math.max(this.vy, 980)
+      this.vx *= Math.pow(0.001, dt)
+    } else {
+      const gravMul = (A.wallJump && this.onWall !== 0 && !this.onGround && this.vy > 0 && ((this.onWall<0&&input.left)||(this.onWall>0&&input.right))) ? 0.18 : lowGrav
+      this.vy = Math.min(this.vy + GRAVITY * gravMul * dt, (A.wallJump && this.onWall !== 0 && ((this.onWall<0&&input.left)||(this.onWall>0&&input.right))) ? 220 : 1180)
+    }
+    const wasSlamming = this.slamT > 0 || this.vy > 900
     const hitWall = this.moveAndCollide(dt, game)
+    // wall contact detection
+    this.onWall = 0
+    if (hitWall && !this.onGround && A.wallJump) {
+      // probe sides
+      if (input.left || axis < 0) this.onWall = -1
+      if (input.right || axis > 0) this.onWall = 1
+      if (this.onWall === 0) this.onWall = this.facing
+    }
     if (hitWall && this.vx === 0) { /* slide down walls naturally */ }
+    // slam impact
+    if (wasSlamming && this.onGround && this.slamImpact <= 0 && (this.slamT > -1)) {
+      // if we were in slam mode (tracked by high downward speed / slamT window)
+    }
+    if (this.slamT > 0 && this.onGround) {
+      this.slamT = 0; this.slamImpact = 0.25
+      game.onSlamLand && game.onSlamLand(this.cx, this.feet)
+    }
+    if (this.slamImpact > 0) this.slamImpact -= dt
 
     // footstep dust while running
     if (this.onGround && Math.abs(this.vx) > 180) {
@@ -220,7 +287,11 @@ export class Player {
 
     // ── Animation state ──────────────────────────────────────────────────────
     if (this.attackT > 0) this.state = 'attack'
-    else if (!this.onGround) this.state = this.vy < -40 ? 'jump' : 'fall'
+    else if (this.slamT > 0) this.state = 'slam'
+    else if (!this.onGround) {
+      if (A.wallJump && this.onWall !== 0 && ((this.onWall<0&&input.left)||(this.onWall>0&&input.right)) && this.vy > 0) this.state = 'wallslide'
+      else this.state = this.vy < -40 ? 'jump' : 'fall'
+    }
     else if (Math.abs(this.vx) > 26) this.state = 'run'
     else this.state = 'idle'
     if (this.state === 'run') this.runPhase += dt * (9.5 + Math.abs(this.vx) / RUN_SPEED * 7.5)

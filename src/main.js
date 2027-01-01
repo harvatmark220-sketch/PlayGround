@@ -2,7 +2,7 @@
 import { Input } from './input.js'
 import { AudioEngine } from './audio.js'
 import { Player, PW, PH, SOUL_COST } from './player.js'
-import { ROOMS, ROOM_ORDER, BIOMES, START_ROOM, createNewState, saveState, loadState, clearSave, progressOf, exitAt, biomeOf, RELIC_CATALOG, RELIC_BY_ID, MAX_RELIC_SLOTS } from './world.js'
+import { ROOMS, ROOM_ORDER, BIOMES, START_ROOM, createNewState, saveState, loadState, clearSave, progressOf, exitAt, biomeOf, RELIC_CATALOG, RELIC_BY_ID, MAX_RELIC_SLOTS, NPC_DEFS, SHOP_ITEMS, QUEST_DEFS } from './world.js'
 import { drawBackground, getRoomLayer, drawRoomLayer, clearLayerCache, drawGate, drawBreakable, drawLever, drawBenchDynamic, drawPickup, drawGeo, drawShots, drawAttacks, loadImage } from './render.js'
 import { drawWeather, drawWorldAtmosphere, drawParticles, drawPlayerAuras, drawHUD, drawOverlay, drawMap, statsHTML } from './ui.js'
 import { drawHero, drawSlash } from './art/hero.js'
@@ -235,7 +235,7 @@ export class Game {
     document.body.classList.remove('in-game')
     $('title-screen').classList.remove('hidden')
     for (const id of ['pause-screen', 'map-screen', 'lore-screen', 'controls-screen', 'settings-screen', 'inventory-screen', 'ending-screen']) $(id).classList.add('hidden')
-    $('btn-pause').classList.add('hidden'); $('btn-map').classList.add('hidden')
+    $('btn-pause').classList.add('hidden'); $('btn-map').classList.add('hidden'); const bi=$('btn-inv'); if(bi) bi.classList.add('hidden')
     $('touch-ui').classList.remove('active')
     const save = loadState()
     $('btn-continue').classList.toggle('hidden', !save)
@@ -275,7 +275,7 @@ export class Game {
     if (this.touch) document.body.classList.add('touch')
     $('title-screen').classList.add('hidden')
     for (const id of ['pause-screen', 'map-screen', 'lore-screen', 'controls-screen', 'settings-screen', 'inventory-screen', 'ending-screen']) $(id).classList.add('hidden')
-    $('btn-pause').classList.remove('hidden'); $('btn-map').classList.remove('hidden')
+    $('btn-pause').classList.remove('hidden'); $('btn-map').classList.remove('hidden'); const bi=$('btn-inv'); if(bi) bi.classList.remove('hidden')
     $('touch-ui').classList.toggle('active', this.touch)
     const S = this.state
     this.deathT = -1; this.deathFade = 0; this.endingBloom = 0; this.pendingEnding = -1
@@ -1377,6 +1377,7 @@ export class Game {
     on('btn-lore-close', () => this.closeLore())
     on('btn-pause', () => this.openPause())
     on('btn-map', () => this.openMap('playing'))
+    on('btn-inv', () => this.openInventory('playing'))
     on('btn-resume', () => this.closePause())
     on('btn-pause-map', () => this.openMap('pause'))
     on('btn-pause-inventory', () => this.openInventory('pause'))
