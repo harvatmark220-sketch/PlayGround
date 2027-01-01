@@ -34,6 +34,8 @@
       <div class="touch-cluster touch-actions">
         <button class="tbtn t-small t-heal" data-action="heal" aria-label="Focus and heal"><span>FOCUS</span></button>
         <button class="tbtn t-small t-dash" data-action="dash" aria-label="Dash"><span>DASH</span></button>
+        <button class="tbtn t-small t-blast" data-action="blast" aria-label="Spirit blast"><span>BLAST</span></button>
+        <button class="tbtn t-small t-shadow" data-action="shadow" aria-label="Shadow veil"><span>VEIL</span></button>
         <button class="tbtn t-large t-attack" data-action="attack" aria-label="Attack">
           <svg viewBox="0 0 32 32"><path d="M6 26 21 11M18 7l7 7M4 18l10 10" /><path d="M23 5l4 4" /></svg>
         </button>
@@ -50,6 +52,9 @@
     </button>
     <button id="btn-map" class="hud-btn hidden" aria-label="Open map">
       <svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" /></svg>
+    </button>
+    <button id="btn-inv" class="hud-btn hidden" aria-label="Open inventory">
+      <svg viewBox="0 0 24 24"><path d="M6 7h12v12H6zM9 7V5h6v2" /></svg>
     </button>
 
     <!-- Title -->
@@ -86,8 +91,11 @@
               <li><span>Nail Strike</span><kbd>J</kbd> or <kbd>X</kbd></li>
               <li><span>Dash</span><kbd>K</kbd> or <kbd>Shift</kbd></li>
               <li><span>Focus / Heal</span><kbd>F</kbd> or <kbd>Q</kbd></li>
+              <li><span>Spirit Blast</span><kbd>L</kbd> or <kbd>R</kbd></li>
+              <li><span>Shade Veil</span><kbd>V</kbd></li>
               <li><span>Rest / Use</span><kbd>E</kbd></li>
-              <li><span>Map / Pause</span><kbd>M</kbd> / <kbd>Esc</kbd></li>
+              <li><span>Map / Inventory</span><kbd>M</kbd> / <kbd>I</kbd></li>
+              <li><span>Pause</span><kbd>Esc</kbd></li>
             </ul>
           </div>
           <div class="control-group">
@@ -96,10 +104,11 @@
               <li><span>Move</span> Left pad &amp; arrows</li>
               <li><span>Jump / Attack</span> Large right buttons</li>
               <li><span>Dash / Focus</span> Upper action buttons</li>
-              <li><span>Rest / Use</span> <kbd>USE</kbd> near a lantern or lever</li>
-              <li><span>Map / Pause</span> Buttons at top right</li>
+              <li><span>Blast / Veil</span> <kbd>BLAST</kbd> / <kbd>VEIL</kbd> (when unlocked)</li>
+              <li><span>Rest / Use</span> <kbd>USE</kbd> near lantern, lever, NPC, shop or station</li>
+              <li><span>Map / Inventory / Pause</span> Top-right buttons</li>
             </ul>
-            <p class="control-note">Hold jump for height. Strike downward in mid-air to pogo. Spend soul gathered from strikes to heal at any safe moment.</p>
+            <p class="control-note">Hold jump for height. Strike downward in mid-air to pogo. In air press Down+Attack to ground slam (when unlocked). Spend soul to heal or cast Spirit Bolt. Abilities unlock new paths.</p>
           </div>
         </div>
         <button id="btn-controls-close" class="btn btn-primary">Understood</button>

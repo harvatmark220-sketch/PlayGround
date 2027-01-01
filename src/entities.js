@@ -792,6 +792,36 @@ export function updateShots(game, dt) {
       }
       game.shots.splice(i, 1); continue
     }
+    // friendly projectile hits enemies/boss
+    if (s.friendly && !s.hit) {
+      let hitSomething = false
+      for (const e of game.enemies) {
+        if (e.dead) continue
+        const r = enemyRect(e)
+        const cx = clamp(s.x, r.x, r.x + r.w), cy = clamp(s.y, r.y, r.y + r.h)
+        const rr = (s.r || 10)
+        if ((s.x-cx)**2 + (s.y-cy)**2 < rr*rr) {
+          hurtEnemy(game, e, s.dmg || 2, s.vx>=0?1:-1, -999999 - i, s.x, s.y)
+          hitSomething = true; break
+        }
+      }
+      const b = game.boss
+      if (!hitSomething && b && !b.dead && b.state !== 'dormant') {
+        const r = b.type === 'warden' ? { x: b.x - 40, y: b.y - 46, w: 80, h: 92 } : b.type === 'hollow' ? { x: b.x - 34, y: b.y - 144, w: 68, h: 144 } : { x: b.x - 60, y: b.y - 138, w: 120, h: 138 }
+        const cx = clamp(s.x, r.x, r.x + r.w), cy = clamp(s.y, r.y, r.y + r.h)
+        const rr = (s.r || 10)
+        if ((s.x-cx)**2 + (s.y-cy)**2 < rr*rr) {
+          hurtBoss(game, b, s.dmg || 2, s.vx>=0?1:-1, -999999 - i, s.x, s.y)
+          hitSomething = true
+        }
+      }
+      if (hitSomething) {
+        game.burst(s.x, s.y, { count: 10, kind:'spark', colors:[s.color||'#9fe8ff','#ffffff','#b89cff'], speed:260, size:2.6, life:0.35 })
+        game.burst(s.x, s.y, { count: 1, kind:'ring', color:s.color||'#9fe8ff', size:34, life:0.22, width:3 })
+        game.shots.splice(i, 1); continue
+      }
+      continue
+    }
     // player collision (circle vs rect)
     if (!s.hit) {
       const cx = clamp(s.x, pr.x + 4, pr.x + pr.w - 4), cy = clamp(s.y, pr.y + 5, pr.y + pr.h - 4)

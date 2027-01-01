@@ -49,10 +49,47 @@ export const RELIC_CATALOG = [
   { id:'soul_catcher', name:'Soul Catcher', desc:'Gain more soul from hits.', bonus:{ soul:1.35 } },
   { id:'quick_focus', name:'Quick Focus', desc:'Focus heals faster.', bonus:{ heal:0.72 } },
   { id:'long_dash', name:'Long Dash', desc:'Dash farther and recovers sooner.', bonus:{ dash:1.25 } },
-  { id:'stone_heart', name:'Stone Heart', desc:'Reduce damage taken from hazards/contact.', bonus:{ guard:1 } },
+  { id:'stone_heart', name:'Stone Heart', desc:'Take less damage from hazards/contact.', bonus:{ guard:1 } },
+  { id:'skythread', name:'Skythread Cloak', desc:'Jump a little higher.', bonus:{ jump:1.08 } },
+  { id:'echo_bloom', name:'Echo Bloom', desc:'Regain a little soul over time.', bonus:{ regen:1 } },
 ]
 export const RELIC_BY_ID = Object.fromEntries(RELIC_CATALOG.map(r=>[r.id,r]))
 export const MAX_RELIC_SLOTS = 2
+
+export const ABILITY_INFO = {
+  dash: { name:'Mistral Dash', desc:'Burst forward through danger.' },
+  doubleJump: { name:'Skywing', desc:'Jump again in midair.' },
+  wallJump: { name:'Clingstep', desc:'Slide and leap from walls.' },
+  slam: { name:'Earthshatter', desc:'Slam down to break weakened floors.' },
+  blast: { name:'Spirit Bolt', desc:'Spend soul to fire a ranged spirit blast.' },
+  shadow: { name:'Shade Veil', desc:'Briefly phase through harm (costs soul).' },
+}
+
+export const QUEST_DEFS = [
+  { id:'q_dash', name:'Awaken the Dash', desc:'Defeat the Mossback Matriarch in Verdant Hollow.', kind:'main' },
+  { id:'q_wing', name:'Claim the Wing-Jump', desc:'Defeat the Prism Warden in Crystal Caverns.', kind:'main' },
+  { id:'q_crown', name:'Silence the Hollow Crown', desc:'Descend into the Abyss and face the final echo.', kind:'main' },
+  { id:'q_cartographer', name:'The Cartographer's Plea', desc:'Meet Lio the cartographer and recover a lost map etching.', kind:'side' },
+  { id:'q_relics', name:'Relic Hunter', desc:'Collect 3 relics hidden across Hollowmere.', kind:'side' },
+  { id:'q_stations', name:'Wayfarer's Network', desc:'Activate 3 fast travel waystations.', kind:'side' },
+  { id:'q_journal', name:'Field Study', desc:'Record 5 different creatures in the journal.', kind:'side' },
+]
+
+export const NPC_DEFS = {
+  lio: { name:'Lio', title:'Cartographer', color:'#9fd7ff' },
+  bram: { name:'Bram', title:'Relic Forger', color:'#ffc98a' },
+  sera: { name:'Sera', title:'Wanderer', color:'#c7ffcf' },
+  mote: { name:'Mote', title:'Lost Scout', color:'#ffd7a8' },
+}
+
+export const SHOP_ITEMS = [
+  { id:'shop_mask', name:'Mask Shard Meal', desc:'Restore full health now and gain +1 max HP.', cost:220, type:'upgrade', max:1 },
+  { id:'shop_soul', name:'Soul Vessel', desc:'Increase max soul by 25.', cost:180, type:'soul', max:2 },
+  { id:'shop_relic_slot', name:'Relic Band', desc:'Gain +1 relic equipment slot.', cost:260, type:'slot', max:1 },
+  { id:'shop_relic_sky', name:'Skythread Cloak', desc:'A relic that boosts jump height.', cost:160, type:'relic', relic:'skythread', max:1 },
+  { id:'shop_relic_echo', name:'Echo Bloom', desc:'A relic that slowly regenerates soul.', cost:170, type:'relic', relic:'echo_bloom', max:1 },
+  { id:'shop_map', name:'Wayfinder Pin', desc:'Reveals nearby room names on the map.', cost:90, type:'map', max:1 },
+]
 
 export function createNewState() {
   return {
@@ -60,7 +97,7 @@ export function createNewState() {
     roomId: START_ROOM,
     x: 130, feet: 640, facing: 1,
     checkpoint: { roomId: 'c1', x: 340, feet: 640, benchId: 'crossroads', name: 'Dustfall Lantern' },
-    abilities: { dash: false, doubleJump: false },
+    abilities: { dash: false, doubleJump: false, wallJump: false, slam: false, blast: false, shadow: false },
     flags: {},
     collected: {},
     visited: { c1: true },
@@ -68,12 +105,14 @@ export function createNewState() {
     inventoryRelics: {},      // owned relic items by id
     equippedRelics: [],       // equipped relic ids (max slots)
     relicSlots: 2,
-    echo: null,               // { roomId, x, y, amount }
-    mapMarkers: {},           // roomId -> true
+    echo: null,               // { roomId, x, feet, amount }
+    mapMarkers: {},           // roomId -> label
     quests: {},               // questId -> {status, progress}
     journalSeen: {},          // enemy type seen/defeated counts
     npcTalked: {},
-    fastTravelUnlocked: {},
+    fastTravelUnlocked: { c1: true },
+    shopBought: {},
+    pinsFound: {},
     hpMax: 5, hp: 5, soulMax: 100, soul: 0, geo: 0,
     deaths: 0, time: 0, startedAt: Date.now(), finished: false,
   }
@@ -107,7 +146,9 @@ export function loadState() {
       quests: { ...(base.quests || {}), ...(s.quests || {}) },
       journalSeen: { ...(base.journalSeen || {}), ...(s.journalSeen || {}) },
       npcTalked: { ...(s.npcTalked || {}) },
-      fastTravelUnlocked: { ...(s.fastTravelUnlocked || {}) },
+      fastTravelUnlocked: { ...(base.fastTravelUnlocked || {}), ...(s.fastTravelUnlocked || {}) },
+      shopBought: { ...(s.shopBought || {}) },
+      pinsFound: { ...(s.pinsFound || {}) },
       echo: s.echo && s.echo.roomId ? s.echo : null,
     }
   } catch { return null }
