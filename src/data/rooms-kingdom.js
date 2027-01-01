@@ -135,7 +135,7 @@ export const abyss = {
       E('wraith', 1780, 360, { tint: 'abyss' }),
       E('spitter', 2060, GROUND_Y, { face: -1, tint: 'abyss' }),
     ],
-    exits: [LEFT('k3', 1520, 640), RIGHT('ab2', 64, 640)],
+    exits: [LEFT('k3', 1520, 640), RIGHT('ab2', 64, 640), RIGHT('t1', 64, 640)],
     decals: [
       { type: 'crystal', x: 90, y: 640, s: 1.3 }, { type: 'crystal', x: 1990, y: 640, s: 1.2, flip: true },
       { type: 'lantern', x: 240, y: 120, color: '#8be4ff' }, { type: 'lantern', x: 1980, y: 120, color: '#8be4ff' },
@@ -154,6 +154,26 @@ export const abyss = {
       { type: 'crystal', x: 100, y: 640, s: 1.5 }, { type: 'crystal', x: 1510, y: 640, s: 1.4, flip: true },
       { type: 'crystal', x: 800, y: 0, s: 1.1, flip: true }, { type: 'lantern', x: 420, y: 110, color: '#8be4ff' }, { type: 'lantern', x: 1180, y: 110, color: '#8be4ff' },
       { type: 'shrine', x: 800, y: 640 },
+    ],
+  }),
+  t1: makeRoom({
+    id: 't1', biome: 'abyss', name: 'Underground Tunnels', map: { x: 16, y: 3 }, w: 1920, ambience: 'abyss',
+    platforms: [
+      G(0, 1920),
+      P(500, 560, 140), P(1100, 520, 120), P(1600, 560, 130),
+    ],
+    pickups: [
+      PICK('lore_t1', 'lore', 300, 598, { title: 'Underground Tunnels', text: 'Beneath the Descent the old kingdom’s service tunnels still run, dark and crooked, their vaults forgotten.' }),
+    ],
+    loot: [
+      { id: 'geo_t1_a', x: 520, y: 604, amount: 20 },
+      { id: 'geo_t1_b', x: 1220, y: 520, amount: 25 },
+    ],
+    enemies: [ E('crawler', 800, GROUND_Y, { minX: 700, maxX: 900, tint: 'abyss' }) ],
+    exits: [LEFT('ab1', 1900, 640)],
+    decals: [
+      { type: 'crystal', x: 120, y: 640, s: 1.2 }, { type: 'crystal', x: 1850, y: 640, s: 1.1, flip: true },
+      { type: 'lantern', x: 700, y: 120, color: '#8be4ff' },
     ],
   }),
 }

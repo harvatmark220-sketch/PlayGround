@@ -13,7 +13,7 @@ export const ROOM_ORDER = [
   'f1', 'f2', 'f3', 'f4',
   'cr1', 'cr2', 'cr3', 'cr4',
   'a1', 'a2', 'a3', 'a4',
-  'k1', 'k2', 'k3', 'ab1', 'ab2',
+  'k1', 'k2', 'k3', 'ab1', 'ab2', 't1',
 ]
 
 export const ROOMS = {
@@ -52,6 +52,13 @@ export const RELIC_CATALOG = [
   { id:'stone_heart', name:'Stone Heart', desc:'Take less damage from hazards/contact.', bonus:{ guard:1 } },
   { id:'skythread', name:'Skythread Cloak', desc:'Jump a little higher.', bonus:{ jump:1.08 } },
   { id:'echo_bloom', name:'Echo Bloom', desc:'Regain a little soul over time.', bonus:{ regen:1 } },
+  { id:'wayfarer_bell', name:'Wayfarer’s Bell', desc:'Its clapper is gone, yet it still hums when the wind remembers.', bonus:{ dash:1.2 } },
+  { id:'niche_candle', name:'Niche-Keeper’s Candle', desc:'It has burned for an age and is not one inch shorter.', bonus:{ heal:1.2 } },
+  { id:'crownfall_bell', name:'Bell of Crownfall', desc:'A miniature bell with seven clappers. It rings in seven harmonies, all of them slightly mournful.', bonus:{ soul:1.2 } },
+  { id:'moss_idol', name:'Mossgrown Idol', desc:'A small stone moth, warm as a loaf of bread. The moss refuses to let it go.', bonus:{ speed:1.2 } },
+  { id:'prism_heart', name:'Prism Heart', desc:'Hold it to the dark and it divides the dark into colours.', bonus:{ attack:1.2 } },
+  { id:'crown_fragment', name:'Crown Fragment', desc:'One broken point of the Sunken Crown. It hums with the memory of a coronation.', bonus:{ guard:1.2 } },
+  { id:'reliquary_star', name:'Reliquary Star', desc:'A folded star in a bottle. It has been waiting for it to be opened.', bonus:{ regen:1.2 } },
 ]
 export const RELIC_BY_ID = Object.fromEntries(RELIC_CATALOG.map(r=>[r.id,r]))
 export const MAX_RELIC_SLOTS = 2

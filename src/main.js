@@ -120,7 +120,7 @@ export class Game {
     this.titleT = 0; this.prompt = null; this.promptAction = null; this.dialogueOpen = false
     this.acc = 0; this.time = 0; this.lastT = performance.now(); this.hitstop = 0; this.slowmo = 0
     this.shakeT = 0; this.shakeMag = 0
-    this.exitLock = null; this.exitGrace = 0
+    this.exitLock = null; this.exitGrace = 0; this.regenT = 0
     this.fade = { a: 0, t: 0, dur: 0.3, phase: 'none', cb: null }
     this.deathT = -1; this.deathFade = 0; this.damageFlash = 0; this.healFlash = 0; this.endingBloom = 0
     this.controlsReturn = 'title'; this.mapReturn = 'playing'; this.settingsReturn = 'title'
@@ -216,7 +216,7 @@ export class Game {
 
   relicBonuses() {
     const S = this.state
-    const out = { speed:1, attack:0, soul:1, heal:1, dash:1, guard:0 }
+    const out = { speed:1, attack:0, soul:1, heal:1, dash:1, guard:0, jump:1, regen:1 }
     if (!S) return out
     for (const id of (S.equippedRelics || [])) {
       const r = RELIC_BY_ID[id]; if (!r) continue
@@ -227,6 +227,8 @@ export class Game {
       if (b.heal) out.heal *= b.heal
       if (b.dash) out.dash *= b.dash
       if (b.guard) out.guard += b.guard
+      if (b.jump) out.jump *= b.jump
+      if (b.regen) out.regen *= b.regen
     }
     return out
   }
@@ -500,6 +502,16 @@ export class Game {
       this.updateParticles(dt)
       this.updateCamera(dt, null)
       return
+    }
+
+    // passive soul regen from regen relics (Echo Bloom, Reliquary Star)
+    if (this.regenT > 0) this.regenT = Math.max(0, this.regenT - dt)
+    if (this.state && this.state.soul < this.state.soulMax && this.regenT <= 0) {
+      const regen = this.relicBonuses().regen || 1
+      if (regen > 1) {
+        this.state.soul = Math.min(this.state.soulMax, this.state.soul + Math.max(1, Math.round(5 * regen)))
+        this.regenT = 5
+      }
     }
 
     const snap = this.input.snapshot()
