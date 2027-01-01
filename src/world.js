@@ -69,9 +69,9 @@ export const QUEST_DEFS = [
   { id:'q_dash', name:'Awaken the Dash', desc:'Defeat the Mossback Matriarch in Verdant Hollow.', kind:'main' },
   { id:'q_wing', name:'Claim the Wing-Jump', desc:'Defeat the Prism Warden in Crystal Caverns.', kind:'main' },
   { id:'q_crown', name:'Silence the Hollow Crown', desc:'Descend into the Abyss and face the final echo.', kind:'main' },
-  { id:'q_cartographer', name:'The Cartographer's Plea', desc:'Meet Lio the cartographer and recover a lost map etching.', kind:'side' },
+  { id:'q_cartographer', name:"The Cartographer's Plea", desc:'Meet Lio the cartographer and recover a lost map etching.', kind:'side' },
   { id:'q_relics', name:'Relic Hunter', desc:'Collect 3 relics hidden across Hollowmere.', kind:'side' },
-  { id:'q_stations', name:'Wayfarer's Network', desc:'Activate 3 fast travel waystations.', kind:'side' },
+  { id:'q_stations', name:"Wayfarer's Network", desc:'Activate 3 fast travel waystations.', kind:'side' },
   { id:'q_journal', name:'Field Study', desc:'Record 5 different creatures in the journal.', kind:'side' },
 ]
 

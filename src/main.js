@@ -5,9 +5,52 @@ import { Player, PW, PH, SOUL_COST } from './player.js'
 import { ROOMS, ROOM_ORDER, BIOMES, START_ROOM, createNewState, saveState, loadState, clearSave, progressOf, exitAt, biomeOf, RELIC_CATALOG, RELIC_BY_ID, MAX_RELIC_SLOTS, NPC_DEFS, SHOP_ITEMS, QUEST_DEFS } from './world.js'
 import { drawBackground, getRoomLayer, drawRoomLayer, clearLayerCache, drawGate, drawBreakable, drawLever, drawBenchDynamic, drawPickup, drawGeo, drawShots, drawAttacks, loadImage } from './render.js'
 import { drawWeather, drawWorldAtmosphere, drawParticles, drawPlayerAuras, drawHUD, drawOverlay, drawMap, statsHTML } from './ui.js'
+import { GROUND_Y } from './data/builders.js'
 import { drawHero, drawSlash } from './art/hero.js'
 import { createEnemy, updateEnemies, resolveEnemyContact, enemyRect, hurtEnemy, createBoss, updateBoss, hurtBoss, updateShots, updateAttacks, drawEnemyEntity, drawBossEntity } from './entities.js'
 import { clamp, lerp, rand, TAU, fmtTime, rgba, glow, roundRect } from './utils.js'
+
+function questProgressInfo(S, qd) {
+  if (!qd || !S) return null
+  const out = { name: qd.name || qd.id, desc: qd.desc || '', progress: 0, goal: 1, done: false }
+  switch (qd.id) {
+    case 'q_dash': case 'q_wing': case 'q_crown': {
+      const flag = qd.id === 'q_crown' ? 'boss_hollow' : (qd.id === 'q_dash' ? 'boss_matriarch' : 'boss_warden')
+      out.progress = S.flags?.[flag] ? 1 : 0
+      out.goal = 1
+      out.done = !!S.flags?.[flag]
+      break
+    }
+    case 'q_cartographer': {
+      out.progress = S.npcTalked?.lio ? 1 : 0
+      out.goal = 1
+      out.done = !!S.npcTalked?.lio
+      break
+    }
+    case 'q_relics': {
+      let n = 0
+      for (const id of Object.keys(S.inventoryRelics || {})) n++
+      for (const room of Object.values(ROOMS || {})) for (const p of (room.pickups || [])) {
+        if (p.kind === 'relic' && (S.collected?.[p.id] || S.flags?.['pickup_' + p.id])) n++
+      }
+      out.progress = n; out.goal = 3; out.done = n >= 3
+      break
+    }
+    case 'q_stations': {
+      let n = Object.keys(S.fastTravelUnlocked || {}).length
+      out.progress = n; out.goal = 3; out.done = n >= 3
+      break
+    }
+    case 'q_journal': {
+      let n = Object.keys(S.journalSeen || {}).length
+      out.progress = n; out.goal = 5; out.done = n >= 5
+      break
+    }
+    default:
+      out.progress = 0; out.goal = 1; out.done = false
+  }
+  return out
+}
 
 const $ = id => document.getElementById(id)
 const STEP = 1 / 60
@@ -70,7 +113,8 @@ export class Game {
     this.room = null
     this.biome = BIOMES.crossroads
     this.enemies = []; this.shots = []; this.attacks = []; this.particles = []; this.afterimages = []
-    this.loot = []; this.pickups = []; this.movers = []; this.gates = []; this.breaks = []; this.levers = []; this.benches = []
+    this.loot = []; this.pickups = []; this.movers = []; this.gates = []; this.breaks = []; this.levers = []; this.benches = [];
+    this.npcs = []; this.shops = []; this.quests = []; this.stations = []; this.echoes = []
     this.solids = []; this.arenaWalls = []; this.fogBands = []
     this.boss = null; this.arenaActive = false; this.arenaL = 0; this.arenaR = 1280
     this.titleT = 0; this.prompt = null; this.promptAction = null; this.dialogueOpen = false
@@ -994,7 +1038,21 @@ export class Game {
     this.shots.length = 0; this.attacks.length = 0
     this.slowmo = Math.max(this.slowmo, 0.85)
   }
-  refreshProgress() { this.progress = progressOf(this.state) }
+  refreshProgress() {
+    this.progress = progressOf(this.state)
+    const S = this.state
+    if (!S || !S.quests) return
+    for (const qd of QUEST_DEFS) {
+      const info = questProgressInfo(S, qd)
+      if (!info) continue
+      const cur = S.quests[qd.id]
+      if (!cur) { S.quests[qd.id] = { status: info.done ? 'complete' : 'active', progress: info.progress }; continue }
+      if (cur.status !== (info.done ? 'complete' : 'active') || cur.progress !== info.progress) {
+        cur.status = info.done ? 'complete' : 'active'
+        cur.progress = info.progress
+      }
+    }
+  }
 
   // ── Pickups, geo drops & magnet collection ─────────────────────────────────
   updatePickupsAndLoot(dt) {
@@ -1174,19 +1232,17 @@ export class Game {
       return
     }
     if (c.type === 'shop') {
-      const stock = (c.item.items && c.item.items.length) ? c.item.items : SHOP_ITEMS
-      const bought = stock.filter(i => S.shopBought[i.id])
-      const lines = stock.map(i => {
-        const status = S.shopBought[i.id] ? ' [sold]' : ` — ${i.cost} Geo${S.geo >= i.cost ? '' : ' (need more)'} `
-        return `${i.name}${status}: ${i.desc}`
-      })
-      this.openLore({ title:c.item.name || 'Roadside Goods', text:(lines.join('\n') || 'The wares are sold out.') + (bought.length ? '\n\nSome wares are already in your keeping.' : '') })
+      this.openShop(c.item)
       return
     }
     if (c.type === 'quest') {
       const q = QUEST_DEFS.find(qd => qd.id === c.item.id)
-      S.quests[c.item.id] = { status:'active', progress:S.quests[c.item.id]?.progress || 0 }
-      this.openLore({ title:q?.name || c.item.name || 'Quest', text:c.item.text || q?.desc || 'A new purpose waits along the road.' })
+      const info = questProgressInfo(S, q)
+      const prog = info ? `${info.progress}/${info.goal}` : ''
+      S.quests[c.item.id] = { status: info && info.done ? 'complete' : 'active', progress: info ? info.progress : (S.quests[c.item.id]?.progress || 0) }
+      const baseText = c.item.text || q?.desc || 'A new purpose waits along the road.'
+      const text = info ? (baseText + (info.done ? ' — Complete' : ` — ${prog}`)) : baseText
+      this.openLore({ title:q?.name || c.item.name || 'Quest', text })
       this.refreshProgress(); saveState(S)
       return
     }
@@ -1351,11 +1407,12 @@ export class Game {
     const j = S.journalSeen || {}
     const types = Object.keys(j)
     jr.innerHTML = types.length ? types.map(t => `<div class="inv-item"><div><b>${t}</b><p class="meta">Seen: ${j[t].seen||0} · Defeated: ${j[t].defeated||0}</p></div></div>`).join('') : `<div class="inv-empty">Defeat enemies to fill the journal.</div>`
-    // quests (simple real tracked objectives)
-    const q = []
-    q.push({ name:'Awaken the Dash', status: S.abilities?.dash ? 'Complete' : 'In progress', desc:'Defeat the Mossback Matriarch in Verdant Hollow.' })
-    q.push({ name:'Claim the Wing-Jump', status: S.abilities?.doubleJump ? 'Complete' : 'In progress', desc:'Defeat the Prism Warden in Crystal Caverns.' })
-    q.push({ name:'Silence the Hollow Crown', status: S.finished ? 'Complete' : 'In progress', desc:'Descend into the Abyss and face the final echo.' })
+    // quests (real tracked objectives)
+    const q = QUEST_DEFS.map(qd => {
+      const info = questProgressInfo(S, qd)
+      const status = info ? (info.done ? 'Complete' : `In progress (${info.progress}/${info.goal})`) : 'In progress'
+      return { name: qd.name, desc: qd.desc, status }
+    })
     qs.innerHTML = q.map(x=>`<div class="inv-item"><div><b>${x.name}</b><p>${x.desc}</p><p class="meta">${x.status}</p></div></div>`).join('')
     if (note) note.textContent = `Slots: ${eqIds.length}/${S.relicSlots||MAX_RELIC_SLOTS} · Geo: ${S.geo}`
     own.querySelectorAll('[data-eq]').forEach(btn => btn.onclick = () => this.toggleEquipRelic(btn.dataset.eq))
@@ -1413,6 +1470,77 @@ export class Game {
     document.querySelectorAll('.preset-btn[data-preset]').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.preset === g.preset)
     })
+  }
+
+  openShop(shopItem) {
+    const S = this.state
+    this._shopStock = (shopItem.items && shopItem.items.length) ? shopItem.items : SHOP_ITEMS
+    this.dialogueOpen = true
+    this.input.enabled = false; this.input.clear()
+    $('shop-title').textContent = shopItem.name || 'Roadside Goods'
+    $('shop-sub').textContent = `${this._shopStock.length} wares · Geo: ${S.geo}`
+    this.renderShopStock(this._shopStock)
+    $('shop-screen').classList.remove('hidden')
+    $('touch-ui').classList.remove('active')
+    this.prompt = null; this.promptAction = null
+  }
+
+  closeShop() {
+    $('shop-screen').classList.add('hidden')
+    this.dialogueOpen = false
+    if (this.mode === 'playing') {
+      this.input.enabled = true; this.input.clear()
+      this.lastT = performance.now(); this.acc = 0
+    }
+    this.audio.sfx('uiBack')
+  }
+
+  renderShopStock(stock) {
+    const S = this.state
+    const el = $('shop-stock')
+    if (!el) return
+    el.innerHTML = ''
+    for (const item of stock) {
+      const owned = !!S.shopBought[item.id]
+      const afford = S.geo >= item.cost
+      const row = document.createElement('div')
+      row.className = 'inv-item'
+      const info = document.createElement('div')
+      const b = document.createElement('b'); b.textContent = item.name
+      const p = document.createElement('p'); p.textContent = item.desc
+      info.appendChild(b); info.appendChild(p)
+      const btn = document.createElement('button')
+      if (owned) { btn.textContent = 'Sold'; btn.disabled = true }
+      else if (afford) { btn.textContent = `Buy · ${item.cost} Geo`; btn.dataset.id = item.id }
+      else { btn.textContent = `Need ${item.cost - S.geo} more`; btn.disabled = true }
+      row.appendChild(info); row.appendChild(btn)
+      el.appendChild(row)
+    }
+    const note = $('shop-note')
+    if (note) note.textContent = `Geo: ${S.geo} · Wares: ${Object.keys(S.shopBought || {}).length}/${stock.length} bought`
+  }
+
+  buyShopItem(id) {
+    const S = this.state
+    const item = (this._shopStock || SHOP_ITEMS).find(i => i.id === id)
+    if (!item || S.shopBought[id]) return
+    if (S.geo < item.cost) {
+      this.toast(`Not enough Geo for ${item.name}`, 'danger', '✕')
+      this.renderShopStock(this._shopStock || SHOP_ITEMS)
+      return
+    }
+    S.geo -= item.cost
+    S.shopBought[id] = true
+    if (item.type === 'upgrade') { S.hpMax += item.max; S.hp = S.hpMax }
+    else if (item.type === 'soul') { S.soulMax += 25; S.soul = S.soulMax }
+    else if (item.type === 'slot') { S.relicSlots = (S.relicSlots || 0) + item.max }
+    else if (item.type === 'relic') { this.grantRelic(item.relic) }
+    if (item.type === 'map') S.flags['map_pin'] = true
+    saveState(S)
+    this.refreshProgress()
+    this.sfx('pickup')
+    this.toast(`Purchased ${item.name}`, 'gold', '◈')
+    this.renderShopStock(this._shopStock || SHOP_ITEMS)
   }
 
   openLore(pk) {
@@ -1494,11 +1622,20 @@ export class Game {
     on('btn-pause-map', () => this.openMap('pause'))
     on('btn-pause-inventory', () => this.openInventory('pause'))
     on('btn-inventory-close', () => this.closeInventory())
+    on('btn-shop-close', () => this.closeShop())
     on('btn-pause-title', () => this.returnToTitle())
     on('btn-map-close', () => this.closeMap())
     on('btn-ending-close', () => this.returnToTitle())
     const lore = $('lore-screen')
     if (lore) lore.addEventListener('click', e => { if (e.target === lore) this.closeLore() })
+    const shopStock = $('shop-stock')
+    if (shopStock) shopStock.addEventListener('click', e => {
+      const btn = e.target.closest('button')
+      if (!btn || !btn.dataset.id) return
+      this.buyShopItem(btn.dataset.id)
+    })
+    const shopScreen = $('shop-screen')
+    if (shopScreen) shopScreen.addEventListener('click', e => { if (e.target === shopScreen) this.closeShop() })
     // clicking the dim backdrop of controls closes from title, not pause
     const ctrl = $('controls-screen')
     if (ctrl) ctrl.addEventListener('click', e => { if (e.target === ctrl && this.controlsReturn === 'title') this.closeControls() })

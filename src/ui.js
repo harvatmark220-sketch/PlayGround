@@ -579,7 +579,7 @@ export function drawMap(canvas, game) {
   // connections first
   ctx.lineCap = 'round'
   for (const id of ROOM_ORDER) {
-    if (!S.visited[id]) continue
+    if (!S.visited[id] && !S.flags?.['map_pin']) continue
     const room = ROOMS[id]
     for (const ex of room.exits) {
       const target = ROOMS[ex.to]
