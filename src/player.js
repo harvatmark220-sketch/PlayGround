@@ -364,7 +364,10 @@ export class Player {
   hurt(amount, fromX, game) {
     if (this.state === 'dead' || this.invuln > 0 || this.restT > 0) return false
     const S = game.state
-    S.hp = Math.max(0, S.hp - amount)
+    const guard = (game.relicBonuses ? game.relicBonuses().guard : 1) || 1
+    let dmg = amount
+    if (guard > 1) dmg = Math.max(0, Math.round(amount * (2 - guard)))
+    S.hp = Math.max(0, S.hp - dmg)
     this.invuln = 1.15
     this.hitFlash = 0.24
     this.vx = (this.cx < fromX ? -1 : 1) * 300
@@ -384,7 +387,10 @@ export class Player {
     if (this.state === 'dead') return
     const S = game.state
     if (this.invuln <= 0) {
-      S.hp = Math.max(0, S.hp - 1)
+      const guard = (game.relicBonuses ? game.relicBonuses().guard : 1) || 1
+      let dmg = 1
+      if (guard > 1) dmg = Math.max(0, Math.round(1 * (2 - guard)))
+      S.hp = Math.max(0, S.hp - dmg)
       this.hitFlash = 0.25
     }
     if (S.hp <= 0) { this.die(game); return }
