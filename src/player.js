@@ -102,6 +102,7 @@ export class Player {
 
     const axis = (input.right ? 1 : 0) - (input.left ? 1 : 0)
     this.moveAxis = axis
+    const bonus = game.relicBonuses ? game.relicBonuses() : { speed:1, heal:1, dash:1 }
 
     // ── Focus / healing ──────────────────────────────────────────────────────
     const canHeal = input.heal && S.hp < S.hpMax && S.soul >= SOUL_COST && this.dashT <= 0 && this.attackT <= 0 && this.onGround
@@ -111,7 +112,7 @@ export class Player {
         this.healTimer += dt
         // focus particles rising around Wren
         if (Math.random() < dt * 34) game.spawnFocusParticle(this.cx + (Math.random() - 0.5) * 50, this.feet - Math.random() * 30)
-        if (this.healTimer >= HEAL_TIME) {
+        if (this.healTimer >= HEAL_TIME * (bonus.heal || 1)) {
           this.healing = false; this.healTimer = 0
           S.soul -= SOUL_COST
           if (S.hp < S.hpMax) S.hp += 1
@@ -134,8 +135,8 @@ export class Player {
     if (input.dashPressed && A.dash && this.dashCD <= 0 && !this.healing) {
       const dir = axis !== 0 ? axis : this.facing
       if (this.onGround || !this.airDashUsed) {
-        this.facing = dir; this.dashDir = dir; this.dashT = DASH_TIME
-        this.dashCD = DASH_CD
+        this.facing = dir; this.dashDir = dir; this.dashT = DASH_TIME * (bonus.dash || 1)
+        this.dashCD = DASH_CD / (bonus.dash || 1)
         this.attackT = 0; this.healTimer = 0
         if (!this.onGround) this.airDashUsed = true
         this.invuln = Math.max(this.invuln, 0.09)
@@ -145,8 +146,8 @@ export class Player {
     }
     if (this.dashT > 0) {
       this.dashT -= dt
-      const k = clamp(this.dashT / DASH_TIME, 0, 1)
-      this.vx = this.dashDir * DASH_SPEED * (0.75 + 0.25 * k)
+      const k = clamp(this.dashT / (DASH_TIME * (bonus.dash || 1)), 0, 1)
+      this.vx = this.dashDir * DASH_SPEED * (0.75 + 0.25 * k) * (1 + ((bonus.dash || 1) - 1) * 0.35)
       this.vy = 0
       this.afterimageT -= dt
       if (this.afterimageT <= 0) { game.addAfterimage(); this.afterimageT = 0.028 }
@@ -159,7 +160,7 @@ export class Player {
 
     // ── Horizontal movement ──────────────────────────────────────────────────
     const attacking = this.attackT > 0
-    const speedMul = attacking && this.onGround ? 0.52 : 1
+    const speedMul = (attacking && this.onGround ? 0.52 : 1) * (bonus.speed || 1)
     if (axis !== 0 && !attacking) this.facing = axis
     if (axis !== 0) {
       const accel = this.onGround ? 3900 : 2600

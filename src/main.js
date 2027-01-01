@@ -2,7 +2,7 @@
 import { Input } from './input.js'
 import { AudioEngine } from './audio.js'
 import { Player, PW, PH, SOUL_COST } from './player.js'
-import { ROOMS, ROOM_ORDER, BIOMES, START_ROOM, createNewState, saveState, loadState, clearSave, progressOf, exitAt, biomeOf } from './world.js'
+import { ROOMS, ROOM_ORDER, BIOMES, START_ROOM, createNewState, saveState, loadState, clearSave, progressOf, exitAt, biomeOf, RELIC_CATALOG, RELIC_BY_ID, MAX_RELIC_SLOTS } from './world.js'
 import { drawBackground, getRoomLayer, drawRoomLayer, clearLayerCache, drawGate, drawBreakable, drawLever, drawBenchDynamic, drawPickup, drawGeo, drawShots, drawAttacks, loadImage } from './render.js'
 import { drawWeather, drawWorldAtmosphere, drawParticles, drawPlayerAuras, drawHUD, drawOverlay, drawMap, statsHTML } from './ui.js'
 import { drawHero, drawSlash } from './art/hero.js'
@@ -170,6 +170,34 @@ export class Game {
     return 1
   }
 
+  relicBonuses() {
+    const S = this.state
+    const out = { speed:1, attack:0, soul:1, heal:1, dash:1, guard:0 }
+    if (!S) return out
+    for (const id of (S.equippedRelics || [])) {
+      const r = RELIC_BY_ID[id]; if (!r) continue
+      const b = r.bonus || {}
+      if (b.speed) out.speed *= b.speed
+      if (b.attack) out.attack += b.attack
+      if (b.soul) out.soul *= b.soul
+      if (b.heal) out.heal *= b.heal
+      if (b.dash) out.dash *= b.dash
+      if (b.guard) out.guard += b.guard
+    }
+    return out
+  }
+
+  grantRelic(id) {
+    const S = this.state; if (!S || !RELIC_BY_ID[id]) return false
+    if (!S.inventoryRelics) S.inventoryRelics = {}
+    if (S.inventoryRelics[id]) return false
+    S.inventoryRelics[id] = true
+    if (!S.equippedRelics) S.equippedRelics = []
+    if (S.equippedRelics.length < (S.relicSlots || MAX_RELIC_SLOTS)) S.equippedRelics.push(id)
+    this.toast(`Relic acquired: ${RELIC_BY_ID[id].name}`, 'gold', '◈')
+    return true
+  }
+
   clampCamX(x) {
     const v = this.view, room = this.room
     if (!room) return 0
@@ -206,7 +234,7 @@ export class Game {
     this.dialogueOpen = false
     document.body.classList.remove('in-game')
     $('title-screen').classList.remove('hidden')
-    for (const id of ['pause-screen', 'map-screen', 'lore-screen', 'controls-screen', 'settings-screen', 'ending-screen']) $(id).classList.add('hidden')
+    for (const id of ['pause-screen', 'map-screen', 'lore-screen', 'controls-screen', 'settings-screen', 'inventory-screen', 'ending-screen']) $(id).classList.add('hidden')
     $('btn-pause').classList.add('hidden'); $('btn-map').classList.add('hidden')
     $('touch-ui').classList.remove('active')
     const save = loadState()
@@ -246,7 +274,7 @@ export class Game {
     document.body.classList.add('in-game')
     if (this.touch) document.body.classList.add('touch')
     $('title-screen').classList.add('hidden')
-    for (const id of ['pause-screen', 'map-screen', 'lore-screen', 'controls-screen', 'settings-screen', 'ending-screen']) $(id).classList.add('hidden')
+    for (const id of ['pause-screen', 'map-screen', 'lore-screen', 'controls-screen', 'settings-screen', 'inventory-screen', 'ending-screen']) $(id).classList.add('hidden')
     $('btn-pause').classList.remove('hidden'); $('btn-map').classList.remove('hidden')
     $('touch-ui').classList.toggle('active', this.touch)
     const S = this.state
@@ -345,6 +373,7 @@ export class Game {
     if (this.mode === 'playing' && !this.dialogueOpen) {
       if (this.input.pressed('pause')) { this.openPause() }
       else if (this.input.pressed('map')) { this.openMap('playing') }
+      else if (this.input.pressed('inventory')) { this.openInventory('playing') }
       else {
         this.acc += rawDt
         let steps = 0
@@ -798,7 +827,8 @@ export class Game {
   gainSoul(n) {
     const S = this.state
     const before = S.soul
-    S.soul = Math.min(S.soulMax, S.soul + n)
+    const mult = this.relicBonuses().soul || 1
+    S.soul = Math.min(S.soulMax, S.soul + n * mult)
     if (Math.floor(before / SOUL_COST) < Math.floor(S.soul / SOUL_COST)) {
       this.burst(this.player.cx, this.player.cy - 10, { count: 8, kind: 'dot', colors: ['#9fe8ff', '#ffffff'], speed: 160, size: 3, life: 0.5 })
     }
@@ -812,6 +842,7 @@ export class Game {
     if (!hb) return
     const overlap = (r) => hb.x < r.x + r.w && hb.x + hb.w > r.x && hb.y < r.y + r.h && hb.y + hb.h > r.y
     let landed = false
+    const dmg = 2 + (this.relicBonuses().attack || 0)
     // enemies
     for (const e of this.enemies) {
       if (e.dead || e.lastAttackId === p.attackId) continue
@@ -819,7 +850,7 @@ export class Game {
       if (!overlap(r)) continue
       const hx = clamp(e.x, hb.x + 6, hb.x + hb.w - 6), hy = clamp(e.y - 30, hb.y + 6, hb.y + hb.h - 6)
       if (p.attackDown ? (hb.y + hb.h > r.y && hb.y < r.y + r.h) : true) {
-        hurtEnemy(this, e, 2, p.facing, p.attackId, hx, hy); landed = true
+        hurtEnemy(this, e, dmg, p.facing, p.attackId, hx, hy); landed = true
       }
     }
     // boss
@@ -828,7 +859,7 @@ export class Game {
       const r = b.type === 'warden' ? { x: b.x - 40, y: b.y - 46, w: 80, h: 92 } : b.type === 'hollow' ? { x: b.x - 34, y: b.y - 144, w: 68, h: 144 } : { x: b.x - 60, y: b.y - 138, w: 120, h: 138 }
       if (overlap(r)) {
         const hx = clamp(b.x, hb.x + 8, hb.x + hb.w - 8), hy = clamp(r.y + r.h * 0.45, hb.y + 8, hb.y + hb.h - 8)
-        if (hurtBoss(this, b, 2, p.facing, p.attackId, hx, hy)) landed = true
+        if (hurtBoss(this, b, dmg, p.facing, p.attackId, hx, hy)) landed = true
       }
     }
     // breakable walls
@@ -856,6 +887,9 @@ export class Game {
   // ── Enemies & bosses: rewards, drops ──────────────────────────────────────
   onEnemyKilled(e) {
     const S = this.state
+    if (!S.journalSeen) S.journalSeen = {}
+    const j = S.journalSeen[e.type] || (S.journalSeen[e.type] = { seen:0, defeated:0 })
+    j.seen = Math.max(j.seen||0, 1); j.defeated = (j.defeated||0) + 1
     const drops = e.type === 'brute' ? 4 : e.type === 'guard' ? 4 : e.type === 'spitter' ? 3 : 2
     const amount = e.type === 'brute' ? 7 : e.type === 'guard' ? 6 : e.type === 'wraith' ? 5 : 3
     for (let i = 0; i < drops; i++) {
@@ -983,6 +1017,10 @@ export class Game {
       this.openLore(pk)
     } else if (pk.kind === 'relic') {
       S.relics[pk.id] = pk.name || 'Relic'
+      // Grant a functional equip relic (mapped deterministically) so the inventory system is real
+      const grantIds = ['swift_anklet','keen_edge','soul_catcher','quick_focus','long_dash','stone_heart']
+      const grant = grantIds[Object.keys(S.relics).length % grantIds.length]
+      this.grantRelic(grant)
       this.sfx('relic')
       this.toast(`Relic found — ${pk.name || 'Ancient Relic'}`, 'gold', '✦')
       this.burst(pk.x, pk.y, { count: 28, kind: 'dot', colors: ['#ffe4a8', '#fff6da', '#ffd27a', '#ffffff'], speed: 280, size: 4, life: 0.9 })
@@ -1161,6 +1199,57 @@ export class Game {
     this.audio.sfx('uiBack')
   }
 
+  openInventory(from='pause') {
+    this.invReturn = from
+    if (from === 'pause') $('pause-screen').classList.add('hidden')
+    else { this.mode = 'inventory'; this.input.enabled = false; this.input.clear() }
+    $('inventory-screen').classList.remove('hidden')
+    $('touch-ui').classList.remove('active')
+    this.renderInventory()
+    this.audio.sfx('uiClick')
+  }
+  closeInventory() {
+    $('inventory-screen').classList.add('hidden')
+    if (this.invReturn === 'pause') { this.mode = 'pause'; $('pause-screen').classList.remove('hidden') }
+    else { this.mode = 'playing'; this.input.enabled = true; this.input.clear(); if (this.touch) $('touch-ui').classList.add('active'); this.lastT = performance.now(); this.acc = 0 }
+    this.audio.sfx('uiBack')
+  }
+  toggleEquipRelic(id) {
+    const S = this.state
+    if (!S.inventoryRelics?.[id]) return
+    S.equippedRelics = S.equippedRelics || []
+    const i = S.equippedRelics.indexOf(id)
+    if (i >= 0) S.equippedRelics.splice(i,1)
+    else {
+      if (S.equippedRelics.length >= (S.relicSlots || MAX_RELIC_SLOTS)) { this.toast('No free relic slots', 'danger', '✕'); return }
+      S.equippedRelics.push(id)
+    }
+    this.renderInventory()
+    this.audio.sfx('uiClick')
+  }
+  renderInventory() {
+    const S = this.state
+    const eq = $('inv-equipped'), own = $('inv-owned'), jr = $('inv-journal'), qs = $('inv-quests'), note = $('inv-note')
+    if (!eq) return
+    const eqIds = S.equippedRelics || []
+    eq.innerHTML = eqIds.length ? eqIds.map(id => { const r=RELIC_BY_ID[id]; if(!r) return ''; return `<div class="inv-item"><div><b>${r.name}</b><p>${r.desc}</p></div><button class="btn" data-uneq="${id}">Unequip</button></div>` }).join('') : `<div class="inv-empty">No relics equipped.</div>`
+    const owned = Object.keys(S.inventoryRelics || {}).filter(id => RELIC_BY_ID[id])
+    own.innerHTML = owned.length ? owned.map(id => { const r=RELIC_BY_ID[id]; const equipped = eqIds.includes(id); return `<div class="inv-item"><div><b>${r.name}</b><p>${r.desc}</p></div><button class="btn ${equipped?'btn-danger':''}" data-eq="${id}">${equipped?'Unequip':'Equip'}</button></div>` }).join('') : `<div class="inv-empty">Find relics in hidden places to gain bonuses.</div>`
+    // journal (real counts from seen enemies)
+    const j = S.journalSeen || {}
+    const types = Object.keys(j)
+    jr.innerHTML = types.length ? types.map(t => `<div class="inv-item"><div><b>${t}</b><p class="meta">Seen: ${j[t].seen||0} · Defeated: ${j[t].defeated||0}</p></div></div>`).join('') : `<div class="inv-empty">Defeat enemies to fill the journal.</div>`
+    // quests (simple real tracked objectives)
+    const q = []
+    q.push({ name:'Awaken the Dash', status: S.abilities?.dash ? 'Complete' : 'In progress', desc:'Defeat the Mossback Matriarch in Verdant Hollow.' })
+    q.push({ name:'Claim the Wing-Jump', status: S.abilities?.doubleJump ? 'Complete' : 'In progress', desc:'Defeat the Prism Warden in Crystal Caverns.' })
+    q.push({ name:'Silence the Hollow Crown', status: S.finished ? 'Complete' : 'In progress', desc:'Descend into the Abyss and face the final echo.' })
+    qs.innerHTML = q.map(x=>`<div class="inv-item"><div><b>${x.name}</b><p>${x.desc}</p><p class="meta">${x.status}</p></div></div>`).join('')
+    if (note) note.textContent = `Slots: ${eqIds.length}/${S.relicSlots||MAX_RELIC_SLOTS} · Geo: ${S.geo}`
+    own.querySelectorAll('[data-eq]').forEach(btn => btn.onclick = () => this.toggleEquipRelic(btn.dataset.eq))
+    eq.querySelectorAll('[data-uneq]').forEach(btn => btn.onclick = () => this.toggleEquipRelic(btn.dataset.uneq))
+  }
+
   openControls(from = 'title') {
     this.controlsReturn = from
     if (from === 'pause') $('pause-screen').classList.add('hidden')
@@ -1290,6 +1379,8 @@ export class Game {
     on('btn-map', () => this.openMap('playing'))
     on('btn-resume', () => this.closePause())
     on('btn-pause-map', () => this.openMap('pause'))
+    on('btn-pause-inventory', () => this.openInventory('pause'))
+    on('btn-inventory-close', () => this.closeInventory())
     on('btn-pause-title', () => this.returnToTitle())
     on('btn-map-close', () => this.closeMap())
     on('btn-ending-close', () => this.returnToTitle())
@@ -1343,6 +1434,7 @@ export class Game {
     if (tag === 'BUTTON' && (e.code === 'Enter' || e.code === 'Space')) return
     const controlsOpen = !$('controls-screen').classList.contains('hidden')
     const settingsOpen = !$('settings-screen').classList.contains('hidden')
+    const invOpen = !$('inventory-screen').classList.contains('hidden')
     const loreOpen = !$('lore-screen').classList.contains('hidden')
     if (controlsOpen) {
       if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); this.closeControls() }
@@ -1350,6 +1442,10 @@ export class Game {
     }
     if (settingsOpen) {
       if (e.code === 'Escape') { e.preventDefault(); this.closeSettings() }
+      return
+    }
+    if (invOpen) {
+      if (e.code === 'Escape' || e.code === 'KeyI') { e.preventDefault(); this.closeInventory() }
       return
     }
     if (loreOpen) {
