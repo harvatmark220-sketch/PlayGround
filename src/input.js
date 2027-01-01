@@ -25,6 +25,7 @@ export class Input {
     this.enabled = false
     this.bindKeyboard(target)
     this.virtual = new Map()
+    this.keyboard = new Map()
     this.onAnyKey = null
   }
 
@@ -35,15 +36,28 @@ export class Input {
       if (!action) return
       if (this.enabled || ['pause', 'map', 'inventory', 'interact', 'jump', 'confirm'].includes(action)) e.preventDefault()
       if (!this.enabled) { this.onAnyKey?.(e, action); return }
-      if (!this.held.has(action)) {
+      const keys = this.keyboard.get(action) || new Set()
+      if (keys.size === 0) {
         this.held.add(action)
         this.just.add(action)
       }
+      keys.add(e.code)
+      this.keyboard.set(action, keys)
       if (e.repeat) e.preventDefault()
     })
     target.addEventListener('keyup', e => {
       const action = KEYMAP[e.code]
-      if (action) this.held.delete(action)
+      if (!action) return
+      const keys = this.keyboard.get(action)
+      if (keys) {
+        keys.delete(e.code)
+        if (keys.size === 0) {
+          this.keyboard.delete(action)
+          if (!this.virtual.has(action) || this.virtual.get(action).size === 0) this.held.delete(action)
+        }
+      } else if (!this.virtual.has(action) || this.virtual.get(action).size === 0) {
+        this.held.delete(action)
+      }
     })
     target.addEventListener('blur', () => this.clear())
   }
@@ -88,7 +102,10 @@ export class Input {
     const set = this.virtual.get(action)
     if (!set) return
     set.delete(pointerId)
-    if (set.size === 0) this.held.delete(action)
+    if (set.size === 0) {
+      this.virtual.delete(action)
+      if (!this.keyboard.has(action) || this.keyboard.get(action).size === 0) this.held.delete(action)
+    }
   }
 
   beginFrame() {
@@ -121,5 +138,5 @@ export class Input {
     }
   }
 
-  clear() { this.held.clear(); this.just.clear(); this.framePressed.clear(); this.consumed.clear(); this.virtual.clear() }
+  clear() { this.held.clear(); this.just.clear(); this.framePressed.clear(); this.consumed.clear(); this.virtual.clear(); this.keyboard.clear() }
 }
