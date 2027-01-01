@@ -139,6 +139,7 @@ export class Game {
     if (this.touch) document.body.classList.add('touch')
 
     this.input.bindTouch(document)
+    this.bindJoystick()
     this.resize()
     window.addEventListener('resize', () => this.resize())
     window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 120))
@@ -1672,6 +1673,65 @@ export class Game {
   }
 
   // ── DOM wiring ─────────────────────────────────────────────────────────────
+
+  bindJoystick() {
+    const joy = document.getElementById('joystick')
+    const knob = document.getElementById('joystick-knob')
+    if (!joy || !knob) return
+    const input = this.input
+    let pointerId = null
+    const active = { left:false, right:false, up:false, down:false }
+    const set = (dir, on) => {
+      if (active[dir] === on) return
+      active[dir] = on
+      if (on) input.pressVirtual(dir, 'joy')
+      else input.releaseVirtual(dir, 'joy')
+    }
+    const reset = () => {
+      knob.style.transform = 'translate(0px,0px)'
+      set('left', false); set('right', false); set('up', false); set('down', false)
+      joy.classList.remove('is-down')
+    }
+    const update = (clientX, clientY) => {
+      const r = joy.getBoundingClientRect()
+      const cx = r.left + r.width / 2
+      const cy = r.top + r.height / 2
+      const max = r.width * 0.32
+      let dx = clientX - cx
+      let dy = clientY - cy
+      const d = Math.hypot(dx, dy) || 1
+      const clamped = Math.min(max, d)
+      dx = dx / d * clamped
+      dy = dy / d * clamped
+      knob.style.transform = `translate(${dx}px, ${dy}px)`
+      const nx = dx / max
+      const ny = dy / max
+      const dz = 0.28
+      set('left', nx < -dz)
+      set('right', nx > dz)
+      set('up', ny < -dz)
+      set('down', ny > dz)
+    }
+    joy.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation()
+      pointerId = e.pointerId
+      joy.setPointerCapture(e.pointerId)
+      joy.classList.add('is-down')
+      update(e.clientX, e.clientY)
+    })
+    joy.addEventListener('pointermove', e => {
+      if (e.pointerId !== pointerId) return
+      update(e.clientX, e.clientY)
+    })
+    const end = e => {
+      if (e.pointerId !== pointerId) return
+      pointerId = null
+      reset()
+    }
+    joy.addEventListener('pointerup', end)
+    joy.addEventListener('pointercancel', end)
+    joy.addEventListener('lostpointercapture', end)
+  }
   wireUI() {
     const on = (id, fn) => {
       const el = $(id); if (!el) return

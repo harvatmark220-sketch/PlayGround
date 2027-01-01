@@ -16,20 +16,10 @@
     <!-- Touch controls -->
     <div id="touch-ui" class="touch-ui" aria-hidden="true">
       <div class="touch-cluster touch-move">
-        <button class="tbtn t-dir" data-action="left" aria-label="Move left">
-          <svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" /></svg>
-        </button>
-        <div class="touch-stack">
-          <button class="tbtn t-dir t-up" data-action="up" aria-label="Up">
-            <svg viewBox="0 0 24 24"><path d="M5 15l7-8 7 8" /></svg>
-          </button>
-          <button class="tbtn t-dir t-down" data-action="down" aria-label="Down">
-            <svg viewBox="0 0 24 24"><path d="M5 9l7 8 7-8" /></svg>
-          </button>
+        <div id="joystick" class="joystick" aria-label="Move joystick">
+          <div class="joystick-base"></div>
+          <div id="joystick-knob" class="joystick-knob"></div>
         </div>
-        <button class="tbtn t-dir" data-action="right" aria-label="Move right">
-          <svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8" /></svg>
-        </button>
       </div>
       <div class="touch-cluster touch-actions">
         <button class="tbtn t-small t-heal" data-action="heal" aria-label="Focus and heal"><span>FOCUS</span></button>
