@@ -54,6 +54,7 @@ export const crystal = {
     echoes: [{ id:'echo_cr2', x:1320, y:GROUND_Y, amount:25 }],
     pickups: [
       PICK('vessel_cr2', 'vessel', 1290, 318, { name: 'Vessel Shard', text: 'A shard of still water that remembers the sky.' }),
+      PICK('ability_bolt', 'ability', 1680, 306, { ability: 'blast', name: 'Spirit Bolt', text: 'Spend 20 soul to fire a ranged blast of spirit light. Press L / R or tap BLAST.' }),
       PICK('lore_cr2', 'lore', 330, 598, { title: 'Mirror Lake', text: 'Do not trust the lake. It shows you where you have been, never where you are going.' }),
     ],
     loot: [

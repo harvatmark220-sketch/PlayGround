@@ -1,4 +1,4 @@
-import { makeRoom, G, P, PIT, GATE, LEVER, BENCH, PICK, E, MOVER, LEFT, RIGHT, GROUND_Y } from './builders.js'
+import { makeRoom, G, P, PIT, GATE, LEVER, BENCH, PICK, E, MOVER, LEFT, RIGHT, EX, GROUND_Y } from './builders.js'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // UNDERGROUND KINGDOM — the opulent, ruined court of Hallowmere.
@@ -112,6 +112,7 @@ export const abyss = {
     platforms: [
       G(0, 320), G(1900, 340),
       P(390, 560, 120), P(830, 560, 120), P(1290, 560, 130), P(1710, 560, 120),
+      P(1960, 500, 120), P(2040, 400, 200),
     ],
     hazards: [{ x: 320, y: 690, w: 1580, h: 40, type: 'void' }],
     movers: [
@@ -135,11 +136,12 @@ export const abyss = {
       E('wraith', 1780, 360, { tint: 'abyss' }),
       E('spitter', 2060, GROUND_Y, { face: -1, tint: 'abyss' }),
     ],
-    exits: [LEFT('k3', 1520, 640), RIGHT('ab2', 64, 640), RIGHT('t1', 64, 640)],
+    exits: [LEFT('k3', 1520, 640), RIGHT('ab2', 64, 640), EX('right', 't1', 300, 420, 64, 640)],
     decals: [
       { type: 'crystal', x: 90, y: 640, s: 1.3 }, { type: 'crystal', x: 1990, y: 640, s: 1.2, flip: true },
       { type: 'lantern', x: 240, y: 120, color: '#8be4ff' }, { type: 'lantern', x: 1980, y: 120, color: '#8be4ff' },
       { type: 'sign', x: 80, y: 600, text: 'Cradle of Night →' },
+      { type: 'sign', x: 1890, y: 610, text: '↑ Old Service Tunnels' },
     ],
   }),
   ab2: makeRoom({

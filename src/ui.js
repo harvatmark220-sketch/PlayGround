@@ -372,21 +372,27 @@ export function drawHUD(ctx, game, W, H, dpr, time) {
   ctx.fillText(String(S.geo), mStart + 14, rowY + 1)
   const gw = ctx.measureText(String(S.geo)).width
   // relic counter
-  const relics = Object.keys(S.relics || {}).length
+  const relics = Math.max(Object.keys(S.relics || {}).length, Object.keys(S.inventoryRelics || {}).length)
   ctx.fillStyle = '#f6c66e'; ctx.beginPath(); ctx.arc(mStart + 34 + gw, rowY, 5.5, 0, TAU); ctx.fill(); ctx.strokeStyle = '#241522'; ctx.lineWidth = 1.6; ctx.stroke()
   ctx.fillStyle = '#f0d6a4'; ctx.fillText(`× ${relics}`, mStart + 44 + gw, rowY + 1)
-  // abilities badges
-  let ax = mStart + 88 + gw
+  // ability badges (wrap to a second row so mobile never clips them)
   const badges = []
   if (S.abilities.dash) badges.push(['DASH', '#9fe8ff'])
   if (S.abilities.doubleJump) badges.push(['WING', '#c9ee8c'])
+  if (S.abilities.wallJump) badges.push(['CLING', '#cfe9ff'])
+  if (S.abilities.slam) badges.push(['SLAM', '#ffcf8a'])
+  if (S.abilities.blast) badges.push(['BOLT', '#9fe8ff'])
+  if (S.abilities.shadow) badges.push(['VEIL', '#c7b3ff'])
   if (S.flags.sigil) badges.push(['SIGIL', '#ffd27a'])
+  let ax = mStart, ay = rowY + (compact ? 21 : 24)
+  const maxBadgeX = W - (compact ? 10 : 16)
   for (const [label, col] of badges) {
     ctx.font = `700 ${compact ? 8.5 : 9.5}px Cinzel, Georgia, serif`
     const bw = ctx.measureText(label).width + 12
-    ctx.fillStyle = 'rgba(10,7,20,0.68)'; roundRect(ctx, ax, rowY - 8, bw, 16, 8); ctx.fill()
+    if (ax + bw > maxBadgeX && ax > mStart) { ax = mStart; ay += compact ? 18 : 20 }
+    ctx.fillStyle = 'rgba(10,7,20,0.68)'; roundRect(ctx, ax, ay - 8, bw, 16, 8); ctx.fill()
     ctx.strokeStyle = rgba(col, 0.6); ctx.lineWidth = 1; ctx.stroke()
-    ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.fillText(label, ax + bw / 2, rowY + 1)
+    ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.fillText(label, ax + bw / 2, ay + 1)
     ax += bw + 6
   }
   ctx.shadowBlur = 0
@@ -562,36 +568,59 @@ function mapCellAtPoint(W, H, wx, wy) {
 function bindMapCanvas(canvas, game) {
   if (canvas.__mapBound) return
   canvas.__mapBound = true
-  const S = game.state
   const view = (game.__mapView = game.__mapView || { ox: 0, oy: 0, scale: 1 })
   let drag = null
   const scheduleRedraw = () => requestAnimationFrame(() => drawMap(canvas, game))
-  canvas.addEventListener('wheel', e => {
-    e.preventDefault()
-    view.scale = clamp(view.scale * Math.exp(-e.deltaY * 0.001), 0.6, 1.8)
-    scheduleRedraw()
-  }, { passive: false })
-  canvas.addEventListener('mousedown', e => { drag = { x: e.clientX, y: e.clientY, ox: view.ox, oy: view.oy } })
-  canvas.addEventListener('mousemove', e => {
-    if (!drag) return
-    view.ox = drag.ox + (e.clientX - drag.x)
-    view.oy = drag.oy + (e.clientY - drag.y)
-    scheduleRedraw()
-  })
-  canvas.addEventListener('mouseup', () => { drag = null })
-  canvas.addEventListener('click', e => {
-    if (drag) return
+  const cellFromEvent = e => {
     const rect = canvas.getBoundingClientRect()
     const mx = e.clientX - rect.left, my = e.clientY - rect.top
     const wx = (mx - view.ox) / view.scale
     const wy = (my - view.oy) / view.scale
-    const id = mapCellAtPoint(rect.width, rect.height, wx, wy)
-    if (id && !S.mapCustom[id]) {
-      S.mapCustom[id] = ROOMS[id].name
-      try { saveState(S) } catch {}
-      scheduleRedraw()
-    }
+    return mapCellAtPoint(rect.width, rect.height, wx, wy)
+  }
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault()
+    const rect = canvas.getBoundingClientRect()
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top
+    const prev = view.scale
+    const next = clamp(prev * Math.exp(-e.deltaY * 0.001), 0.6, 2.2)
+    const wx = (mx - view.ox) / prev, wy = (my - view.oy) / prev
+    view.scale = next
+    view.ox = mx - wx * next; view.oy = my - wy * next
+    scheduleRedraw()
+  }, { passive: false })
+  canvas.addEventListener('pointerdown', e => {
+    if (e.button !== undefined && e.button !== 0) return
+    e.preventDefault()
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: view.ox, oy: view.oy, moved: false }
+    if (canvas.setPointerCapture) { try { canvas.setPointerCapture(e.pointerId) } catch {} }
   })
+  canvas.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y
+    if (Math.hypot(dx, dy) > 4) drag.moved = true
+    if (!drag.moved) return
+    view.ox = drag.ox + dx; view.oy = drag.oy + dy
+    scheduleRedraw()
+  })
+  const endDrag = e => {
+    if (!drag || e.pointerId !== drag.id) return
+    const wasClick = !drag.moved
+    drag = null
+    if (wasClick && e.type === 'pointerup') {
+      const S = game.state
+      if (!S) return
+      const id = cellFromEvent(e)
+      if (id) {
+        if (S.mapCustom && S.mapCustom[id]) delete S.mapCustom[id]
+        else { if (!S.mapCustom) S.mapCustom = {}; S.mapCustom[id] = ROOMS[id].name }
+        try { saveState(S) } catch {}
+        scheduleRedraw()
+      }
+    }
+  }
+  canvas.addEventListener('pointerup', endDrag)
+  canvas.addEventListener('pointercancel', endDrag)
 }
 
 export function drawMap(canvas, game) {
@@ -633,7 +662,7 @@ export function drawMap(canvas, game) {
   // map view state (zoom/pan)
   const view = (game.__mapView = game.__mapView || { ox: 0, oy: 0, scale: 1 })
   ctx.save()
-  ctx.translate(-view.ox, -view.oy)
+  ctx.translate(view.ox, view.oy)
   ctx.scale(view.scale, view.scale)
 
   // connections first
@@ -719,10 +748,10 @@ export function drawMap(canvas, game) {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
       ctx.fillText('$', r.x + r.w - Math.max(6, cellW * 0.14), r.y + r.h - Math.max(4, cellW * 0.08))
     }
-    // station marker
+    // station marker (upper-left so it never covers a lantern or shop)
     if ((room.stations || []).length) {
       ctx.save()
-      ctx.translate(r.x + Math.max(6, cellW * 0.14), r.y + r.h / 2)
+      ctx.translate(r.x + Math.max(6, cellW * 0.14), r.y + r.h * 0.27)
       ctx.rotate(Math.PI / 4)
       ctx.strokeStyle = 'rgba(140,230,255,0.9)'
       ctx.lineWidth = Math.max(1.2, cellW * 0.05)
@@ -762,7 +791,7 @@ export function drawMap(canvas, game) {
 // ── Pause stats / ending helpers (DOM strings) ───────────────────────────────
 export function statsHTML(game) {
   const S = game.state
-  const relics = Object.keys(S.relics || {}).length
+  const relics = Math.max(Object.keys(S.relics || {}).length, Object.keys(S.inventoryRelics || {}).length)
   const percent = game.progress ? game.progress.percent : 0
   return `<div><b>Area</b> ${game.room ? game.room.name : '—'}</div><div><b>Time</b> ${fmtTime(S.time)}</div>` +
     `<div><b>Explored</b> ${percent}%</div><div><b>Relics</b> ${relics}</div>` +
