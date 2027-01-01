@@ -3,12 +3,12 @@
 import { TAU, clamp, lerp, easeOut, ease, ribbon, glow, ellipse, rgba, roundRect } from '../utils.js'
 
 const C = {
-  outline: '#1c0d1b', ink: '#2b1424',
-  cloakLight: '#f06a68', cloak: '#c3304a', cloakMid: '#99203c', cloakDark: '#5e132b', cloakInner: '#d8a0a8',
-  tunic: '#2c2740', tunicLight: '#4a4166', limb: '#211b30', limbLight: '#3d3452',
-  ivoryLight: '#fff9ea', ivory: '#e9dcc4', ivoryMid: '#c9b79e', ivoryDark: '#8b7a72',
-  gold: '#f4c26b', goldDark: '#9c6428', steel: '#dbe5f2', steelDark: '#74839f',
-  eye: '#ffb347', eyeHot: '#fff0b0', scarf: '#7a3348',
+  outline: '#140b18', ink: '#281427',
+  cloakLight: '#6fd0c8', cloak: '#2f8f96', cloakMid: '#1f5f72', cloakDark: '#16364a', cloakInner: '#d7f6ef',
+  tunic: '#2a2438', tunicLight: '#564a72', limb: '#1d182b', limbLight: '#433a5f',
+  ivoryLight: '#fffaf0', ivory: '#efe3cf', ivoryMid: '#cdbca5', ivoryDark: '#8f7f82',
+  gold: '#f3c46f', goldDark: '#9b642d', steel: '#dce8f6', steelDark: '#70809d',
+  eye: '#7de7ff', eyeHot: '#e9fbff', scarf: '#d9a15d',
 }
 
 const clamp01 = v => clamp(v, 0, 1)
