@@ -1409,6 +1409,7 @@ export class Game {
     this.fade = {
       a: 0, t: 0, dur: 0.18, phase: 'out',
       cb: () => {
+        const S = this.state
         this.loadRoom(to, entry, { silent: false })
         const rw = this.room.w, px = this.player.x
         this.exitLock = px < rw * 0.5 ? 'left' : 'right'
